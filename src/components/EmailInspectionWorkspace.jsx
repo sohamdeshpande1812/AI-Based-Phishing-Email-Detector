@@ -8,8 +8,6 @@ import {
   ShieldAlert, 
   ShieldCheck, 
   AlertTriangle, 
-  ChevronDown, 
-  ChevronUp, 
   Globe, 
   Flame, 
   Lock, 
@@ -20,13 +18,10 @@ import {
   RefreshCw,
   Copy,
   Check,
-  Sliders,
   Zap,
   X
 } from 'lucide-react';
 import RiskGauge from './RiskGauge';
-import EmailXRayView from './EmailXRayView';
-import ActionRecommendations from './ActionRecommendations';
 import { sampleEmails } from '../data/sampleEmails';
 
 export default function EmailInspectionWorkspace({
@@ -40,13 +35,11 @@ export default function EmailInspectionWorkspace({
   onResetScan,
   activeModel
 }) {
-  const [expandedVector, setExpandedVector] = useState('urgency');
-  const [resultTab, setResultTab] = useState('overview'); // 'overview' | 'xray' | 'remediation'
   const [copiedReport, setCopiedReport] = useState(false);
   const [activeScanStep, setActiveScanStep] = useState(0);
   const [showPresets, setShowPresets] = useState(false);
+  const [selectedHighlight, setSelectedHighlight] = useState(null);
 
-  // Start with empty input so placeholder "Enter email content here..." is visible like the reference design
   const [inputText, setInputText] = useState('');
 
   const scanSteps = [
@@ -62,18 +55,23 @@ export default function EmailInspectionWorkspace({
       setActiveScanStep(0);
       return;
     }
-    setResultTab('overview');
     const interval = setInterval(() => {
       setActiveScanStep((prev) => (prev < scanSteps.length - 1 ? prev + 1 : prev));
     }, 550);
     return () => clearInterval(interval);
   }, [isScanning]);
 
+  useEffect(() => {
+    if (analysisResult?.highlights?.length > 0) {
+      setSelectedHighlight(analysisResult.highlights[0]);
+    } else {
+      setSelectedHighlight(null);
+    }
+  }, [analysisResult]);
+
   const handleInputChange = (val) => {
     setInputText(val);
-    // Extract URLs automatically from pasted text
     const urls = val.match(/https?:\/\/[^\s"'<>]+/gi) || [];
-    // If pasted text starts with "Subject: ...", extract subject line automatically
     let subject = '';
     let body = val;
     const subjMatch = val.match(/^Subject:\s*(.+)$/im);
@@ -99,7 +97,6 @@ export default function EmailInspectionWorkspace({
 
   const handleTriggerAnalyze = () => {
     if (!inputText.trim() && !emailData.body.trim()) {
-      // If empty, load first phishing sample and analyze
       const def = sampleEmails[0];
       const combined = `Subject: ${def.subject}\nFrom: ${def.senderName} <${def.senderEmail}>\n\n${def.body}`;
       setInputText(combined);
@@ -153,49 +150,84 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
   const metrics = analysisResult?.metrics || {};
   const isPhishing = analysisResult?.verdict === 'phishing';
   const isSuspicious = analysisResult?.verdict === 'suspicious';
+  const highlights = analysisResult?.highlights || [];
+  const recommendations = analysisResult?.recommendations || [];
 
   const vectorItems = [
     {
-      id: 'domain',
-      title: 'Deceptive Domain & Spoofing',
-      score: metrics.senderScore !== undefined ? metrics.senderScore : (isPhishing ? 82 : (isSuspicious ? 45 : 8)),
-      icon: UserX,
-      desc: 'Sender address consistency, lookalike domain typosquatting, and display name mismatch.',
-      findings: analysisResult?.senderAnalysis?.reasons || [
-        isPhishing ? 'Display name impersonation detected with external domain signature' : 'No domain discrepancies identified'
-      ]
-    },
-    {
       id: 'urgency',
-      title: 'Urgency & Psychological Coercion',
+      title: 'Urgency & Coercion',
       score: metrics.urgencyScore !== undefined ? metrics.urgencyScore : (isPhishing ? 88 : (isSuspicious ? 60 : 5)),
       icon: Flame,
-      desc: 'High-pressure deadlines, threats of account lockout, and artificial panicking cues.',
-      findings: analysisResult?.highlights?.filter(h => h.category?.includes('Urgency') || h.severity === 'high')?.map(h => `"${h.text}" - ${h.reason}`) || [
-        isPhishing ? 'Artificial 24-hour deadline and threat of balance forfeiture flagged' : 'Standard conversational tone with no coercive threats'
-      ]
-    },
-    {
-      id: 'urls',
-      title: 'Hidden & Malicious URL Detection',
-      score: metrics.linksScore !== undefined ? metrics.linksScore : (isPhishing ? 94 : (isSuspicious ? 40 : 12)),
-      icon: Globe,
-      desc: 'Raw IP address hosts, high-risk TLDs (.xyz, .top, .click), and credential capture endpoints.',
-      findings: (analysisResult?.urlAnalysis || []).map(u => `${u.url} [Risk: ${u.riskLevel || 'Suspicious'}]`) || [
-        isPhishing ? 'External credential landing page detected on unverified domain' : 'All hyperlinks resolve to trusted root domains'
-      ]
+      finding: isPhishing ? 'High-pressure countdown / account lockout threat detected' : 'No coercive deadline language'
     },
     {
       id: 'nlp',
-      title: 'NLP Sentiment & Syntactic Anomaly',
+      title: 'Credential & Data Theft',
       score: metrics.contentScore !== undefined ? metrics.contentScore : (metrics.harvestingScore || (isPhishing ? 80 : (isSuspicious ? 50 : 10))),
       icon: Lock,
-      desc: 'Direct solicitation of banking details, tax forms, passwords, or multi-factor tokens.',
-      findings: analysisResult?.highlights?.filter(h => h.category?.includes('Harvesting') || h.category?.includes('Financial'))?.map(h => `"${h.text}" - ${h.reason}`) || [
-        isPhishing ? 'Explicit prompt for credit card or account credentials' : 'No data harvesting tokens discovered'
-      ]
+      finding: isPhishing ? 'Direct solicitation of login credentials, banking, or sensitive records' : 'No credential harvesting cues'
+    },
+    {
+      id: 'urls',
+      title: 'Malicious Link & URL Risk',
+      score: metrics.linksScore !== undefined ? metrics.linksScore : (isPhishing ? 94 : (isSuspicious ? 40 : 12)),
+      icon: Globe,
+      finding: (emailData.urls && emailData.urls.length > 0 && isPhishing)
+        ? `Suspicious external endpoint: ${emailData.urls[0]}`
+        : isPhishing
+        ? 'Unverified external verification link flagged'
+        : 'No deceptive URLs detected'
+    },
+    {
+      id: 'domain',
+      title: 'Sender & Domain Spoofing',
+      score: metrics.senderScore !== undefined ? metrics.senderScore : (isPhishing ? 82 : (isSuspicious ? 45 : 8)),
+      icon: UserX,
+      finding: isPhishing ? 'Sender domain exhibits lookalike or unauthenticated origin' : 'Sender envelope appears consistent'
     }
   ];
+
+  // Inline text highlighter for the at-a-glance Content X-Ray box
+  const renderHighlightedEmail = (content) => {
+    if (!content) return <span className="text-slate-500">No email text provided.</span>;
+    if (highlights.length === 0) return <span>{content}</span>;
+
+    const uniquePhrases = [...new Set(highlights.map(h => h.text).filter(Boolean))]
+      .sort((a, b) => b.length - a.length);
+    if (uniquePhrases.length === 0) return <span>{content}</span>;
+
+    const escaped = uniquePhrases.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
+    const parts = content.split(regex);
+
+    return parts.map((part, idx) => {
+      const match = highlights.find(h => h.text.toLowerCase() === part.toLowerCase());
+      if (match) {
+        const isSel = selectedHighlight?.text.toLowerCase() === part.toLowerCase();
+        const isHigh = match.severity === 'high';
+        return (
+          <mark
+            key={idx}
+            onClick={() => setSelectedHighlight(match)}
+            className={`cursor-pointer px-1.5 py-0.5 mx-0.5 rounded-md font-mono font-bold transition-all inline-flex items-center text-xs ${
+              isHigh
+                ? isSel
+                  ? 'bg-rose-600 text-white ring-2 ring-rose-400 shadow-lg shadow-rose-500/40'
+                  : 'bg-rose-500/25 text-rose-300 border border-rose-500/60 hover:bg-rose-500/40'
+                : isSel
+                ? 'bg-amber-500 text-slate-950 ring-2 ring-amber-300 shadow-lg'
+                : 'bg-amber-500/25 text-amber-300 border border-amber-500/60 hover:bg-amber-500/40'
+            }`}
+            title={`${match.category}: ${match.reason}`}
+          >
+            {part}
+          </mark>
+        );
+      }
+      return <span key={idx}>{part}</span>;
+    });
+  };
 
   const showInputStage = !isScanning && !analysisResult && !scanError;
 
@@ -203,12 +235,11 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
     <div className="w-full relative overflow-hidden">
       
       {/* ================================================================== */}
-      {/* STAGE 1: HERO HOME PAGE (Matches Reference Phishing Detector UI)   */}
+      {/* STAGE 1: HERO HOME PAGE                                            */}
       {/* ================================================================== */}
       {showInputStage && (
         <div className="relative min-h-[calc(100vh-7.5rem)] flex items-center justify-center px-4 sm:px-6 lg:px-12 py-10 sm:py-16">
           
-          {/* Ambient Deep Blue Spotlight & Bottom Horizon Arc Glow */}
           <div className="pointer-events-none absolute -top-24 right-0 w-[550px] h-[550px] rounded-full bg-blue-600/15 dark:bg-blue-500/15 blur-[130px]" />
           <div className="pointer-events-none absolute bottom-0 right-1/4 w-[650px] h-[220px] rounded-full bg-sky-500/15 dark:bg-sky-400/20 blur-[110px]" />
           <svg
@@ -233,15 +264,13 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
 
           <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center relative z-10">
             
-            {/* LEFT COLUMN: Typography, Search/Paste Bar & 3 Feature Badges */}
+            {/* LEFT COLUMN */}
             <div className="lg:col-span-7 space-y-6 text-left">
               
-              {/* Subtitle Eyebrow */}
               <div className="text-xs sm:text-sm font-mono font-semibold uppercase tracking-[0.28em] text-blue-600 dark:text-sky-300/85">
                 AI POWERED CYBERSECURITY
               </div>
 
-              {/* Giant 2-Line Hero Heading */}
               <h1 className="text-4xl sm:text-6xl lg:text-[64px] font-extrabold tracking-tight leading-[1.08]">
                 <span className="block text-slate-900 dark:text-white">
                   Phishing Email
@@ -251,21 +280,18 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                 </span>
               </h1>
 
-              {/* Description Paragraph */}
               <p className="text-sm sm:text-lg text-slate-600 dark:text-slate-300/90 max-w-xl leading-relaxed font-normal">
                 Paste an email, and let our AI detect suspicious content, scams and phishing attempts.
               </p>
 
-              {/* Sleek Pill Input Container with Integrated Analyze Button */}
+              {/* Pill Input Container */}
               <div className="pt-2 max-w-2xl space-y-3">
                 <div className="relative flex items-center w-full rounded-2xl bg-white/95 dark:bg-[#0B162C]/90 border border-slate-300 dark:border-sky-400/30 shadow-[0_0_35px_rgba(14,165,233,0.15)] focus-within:border-sky-400 focus-within:shadow-[0_0_40px_rgba(56,189,248,0.3)] transition-all duration-300 p-2 sm:p-2.5">
                   
-                  {/* Left Mail Icon */}
                   <div className="pl-3 pr-2.5 text-slate-400 dark:text-slate-300/80 shrink-0 flex items-center">
                     <Mail className="w-5 h-5" />
                   </div>
 
-                  {/* Email Content Input / Auto-Resizing Single-or-Multi-Line Input */}
                   <textarea
                     rows={inputText.includes('\n') ? 3 : 1}
                     value={inputText}
@@ -275,7 +301,6 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                     className="w-full py-2.5 px-1 bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400/80 text-sm sm:text-base focus:outline-none resize-none leading-relaxed font-sans"
                   />
 
-                  {/* Clear button when text is present */}
                   {inputText && (
                     <button
                       type="button"
@@ -287,7 +312,6 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                     </button>
                   )}
 
-                  {/* Glowing Blue Analyze Button */}
                   <button
                     type="button"
                     onClick={handleTriggerAnalyze}
@@ -299,7 +323,7 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                   </button>
                 </div>
 
-                {/* Subtle Sample Selector Link for Quick Testing */}
+                {/* Quick Sample Link */}
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 pl-1">
                   <button
                     type="button"
@@ -327,7 +351,7 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                 </div>
               </div>
 
-              {/* 3 Feature Trust Items (Instant Results | Advanced AI | Your Privacy First) */}
+              {/* 3 Feature Trust Items */}
               <div className="pt-4 flex flex-wrap items-center gap-4 sm:gap-7 text-xs sm:text-sm text-slate-600 dark:text-slate-300/90 font-medium">
                 <div className="flex items-center space-x-2.5">
                   <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400 fill-sky-400/20" />
@@ -351,13 +375,10 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
 
             </div>
 
-            {/* RIGHT COLUMN: 3D Metallic Envelope + Orbiting Ring + Glowing Shield with Padlock */}
+            {/* RIGHT COLUMN: 3D Metallic Envelope + Shield Illustration */}
             <div className="lg:col-span-5 flex items-center justify-center relative">
               <div className="relative w-full max-w-[440px] aspect-square flex items-center justify-center select-none">
-                
-                {/* Ambient Backlight Behind Shield & Envelope */}
                 <div className="absolute w-72 h-72 rounded-full bg-blue-500/25 dark:bg-sky-500/25 blur-3xl animate-pulse" />
-
                 <svg
                   viewBox="0 0 460 420"
                   className="w-full h-full drop-shadow-[0_20px_50px_rgba(14,165,233,0.3)]"
@@ -365,57 +386,43 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                   xmlns="http://www.w3.org/2000/svg"
                 >
                   <defs>
-                    {/* 3D Dark Metallic Navy Envelope Body Gradient */}
                     <linearGradient id="envBody" x1="60" y1="70" x2="360" y2="290" gradientUnits="userSpaceOnUse">
                       <stop offset="0%" stopColor="#1E3A6E" />
                       <stop offset="45%" stopColor="#0F2147" />
                       <stop offset="100%" stopColor="#071026" />
                     </linearGradient>
-
-                    {/* Envelope Top Flap Metallic Highlight */}
                     <linearGradient id="envFlap" x1="80" y1="70" x2="350" y2="210" gradientUnits="userSpaceOnUse">
                       <stop offset="0%" stopColor="#3B66B2" />
                       <stop offset="50%" stopColor="#193366" />
                       <stop offset="100%" stopColor="#0C1B3A" />
                     </linearGradient>
-
-                    {/* Envelope Rim Light */}
                     <linearGradient id="envEdge" x1="70" y1="70" x2="360" y2="280" gradientUnits="userSpaceOnUse">
                       <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.9" />
                       <stop offset="50%" stopColor="#3B82F6" stopOpacity="0.5" />
                       <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.2" />
                     </linearGradient>
-
-                    {/* Glowing Cyan-Blue Shield Outer Gradient */}
                     <linearGradient id="shieldOuter" x1="250" y1="165" x2="400" y2="375" gradientUnits="userSpaceOnUse">
                       <stop offset="0%" stopColor="#7DD3FC" />
                       <stop offset="45%" stopColor="#3B82F6" />
                       <stop offset="100%" stopColor="#1D4ED8" />
                     </linearGradient>
-
-                    {/* Shield Inner Glass Gradient */}
                     <linearGradient id="shieldInner" x1="265" y1="185" x2="385" y2="355" gradientUnits="userSpaceOnUse">
                       <stop offset="0%" stopColor="#1E40AF" stopOpacity="0.92" />
                       <stop offset="55%" stopColor="#0F296B" stopOpacity="0.95" />
                       <stop offset="100%" stopColor="#091538" stopOpacity="0.98" />
                     </linearGradient>
-
-                    {/* Orbit Ring Gradient */}
                     <linearGradient id="orbitGrad" x1="20" y1="260" x2="440" y2="120" gradientUnits="userSpaceOnUse">
                       <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.1" />
                       <stop offset="30%" stopColor="#7DD3FC" stopOpacity="0.95" />
                       <stop offset="70%" stopColor="#3B82F6" stopOpacity="0.75" />
                       <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.15" />
                     </linearGradient>
-
-                    {/* Padlock Glow */}
                     <linearGradient id="lockGrad" x1="300" y1="225" x2="350" y2="310" gradientUnits="userSpaceOnUse">
                       <stop offset="0%" stopColor="#E0F2FE" />
                       <stop offset="100%" stopColor="#7DD3FC" />
                     </linearGradient>
                   </defs>
 
-                  {/* Back half of Orbiting Light Ring */}
                   <ellipse
                     cx="235"
                     cy="205"
@@ -428,41 +435,10 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                     opacity="0.55"
                   />
 
-                  {/* 3D Tilted Envelope Base Shadow */}
                   <g transform="rotate(-8 215 180)">
-                    {/* Back 3D Extrusion Depth */}
-                    <rect
-                      x="76"
-                      y="86"
-                      width="276"
-                      height="186"
-                      rx="20"
-                      fill="#050B1A"
-                      stroke="#1E3A8A"
-                      strokeWidth="1.5"
-                    />
-
-                    {/* Main Envelope Body */}
-                    <rect
-                      x="70"
-                      y="80"
-                      width="276"
-                      height="186"
-                      rx="20"
-                      fill="url(#envBody)"
-                      stroke="url(#envEdge)"
-                      strokeWidth="2.5"
-                    />
-
-                    {/* Bottom Envelope Crease Lines */}
-                    <path
-                      d="M74 260 L190 175 M342 260 L226 175"
-                      stroke="#3B82F6"
-                      strokeOpacity="0.35"
-                      strokeWidth="2"
-                    />
-
-                    {/* Top Envelope Flap (3D Rounded V-Flap) */}
+                    <rect x="76" y="86" width="276" height="186" rx="20" fill="#050B1A" stroke="#1E3A8A" strokeWidth="1.5" />
+                    <rect x="70" y="80" width="276" height="186" rx="20" fill="url(#envBody)" stroke="url(#envEdge)" strokeWidth="2.5" />
+                    <path d="M74 260 L190 175 M342 260 L226 175" stroke="#3B82F6" strokeOpacity="0.35" strokeWidth="2" />
                     <path
                       d="M73 88 L194 184 C203 191 215 191 224 184 L343 88 C340 82 334 80 326 80 L90 80 C82 80 76 82 73 88 Z"
                       fill="url(#envFlap)"
@@ -471,30 +447,18 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                     />
                   </g>
 
-                  {/* Front Glowing Arc of Orbiting Light Ring */}
-                  <path
-                    d="M 48 265 C 110 315, 340 245, 422 145"
-                    stroke="url(#orbitGrad)"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-
-                  {/* Sparkle Nodes along Orbit Ring */}
+                  <path d="M 48 265 C 110 315, 340 245, 422 145" stroke="url(#orbitGrad)" strokeWidth="3.5" strokeLinecap="round" />
                   <circle cx="155" cy="268" r="3.5" fill="#E0F2FE" />
                   <circle cx="155" cy="268" r="9" fill="#38BDF8" fillOpacity="0.35" />
                   <circle cx="412" cy="155" r="3" fill="#BAE6FD" />
 
-                  {/* Foreground 3D Glowing Cybersecurity Shield */}
                   <g filter="drop-shadow(0 0 25px rgba(56, 189, 248, 0.55))">
-                    {/* Shield Outer Neon Bevel */}
                     <path
                       d="M325 162 L398 188 V264 C398 318 364 358 325 376 C286 358 252 318 252 264 V188 L325 162 Z"
                       fill="url(#shieldOuter)"
                       stroke="#BAE6FD"
                       strokeWidth="2.5"
                     />
-
-                    {/* Shield Inner Dark Glass Core */}
                     <path
                       d="M325 174 L386 196 V262 C386 309 357 344 325 360 C293 344 264 309 264 262 V196 L325 174 Z"
                       fill="url(#shieldInner)"
@@ -502,36 +466,17 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                       strokeOpacity="0.6"
                       strokeWidth="1.5"
                     />
-
-                    {/* Padlock Shackle inside Shield */}
                     <path
                       d="M307 254 V236 C307 225 315 217 325 217 C335 217 343 225 343 236 V254"
                       stroke="url(#lockGrad)"
                       strokeWidth="8"
                       strokeLinecap="round"
                     />
-
-                    {/* Padlock Body inside Shield */}
-                    <rect
-                      x="297"
-                      y="252"
-                      width="56"
-                      height="46"
-                      rx="10"
-                      fill="url(#lockGrad)"
-                    />
-
-                    {/* Padlock Keyhole */}
+                    <rect x="297" y="252" width="56" height="46" rx="10" fill="url(#lockGrad)" />
                     <circle cx="325" cy="271" r="5" fill="#0F296B" />
-                    <path
-                      d="M325 274 V286"
-                      stroke="#0F296B"
-                      strokeWidth="4.5"
-                      strokeLinecap="round"
-                    />
+                    <path d="M325 274 V286" stroke="#0F296B" strokeWidth="4.5" strokeLinecap="round" />
                   </g>
                 </svg>
-
               </div>
             </div>
 
@@ -574,41 +519,6 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                   style={{ width: `${scanSteps[activeScanStep].progress}%` }}
                 />
               </div>
-
-              <div className="space-y-1.5 pt-2">
-                {scanSteps.map((step, idx) => {
-                  const isDone = idx < activeScanStep;
-                  const isCurrent = idx === activeScanStep;
-                  return (
-                    <div 
-                      key={idx}
-                      className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
-                        isCurrent
-                          ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400 shadow-sm'
-                          : isDone
-                          ? 'bg-slate-50 dark:bg-slate-900/50 border-slate-200/60 dark:border-white/5 text-slate-700 dark:text-slate-300'
-                          : 'bg-transparent border-transparent text-slate-400 dark:text-slate-600 opacity-60'
-                      }`}
-                    >
-                      <span className="flex items-center space-x-2">
-                        {isDone ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                        ) : isCurrent ? (
-                          <Loader2 className="w-4 h-4 text-blue-500 animate-spin shrink-0" />
-                        ) : (
-                          <span className="w-4 h-4 rounded-full border border-slate-400 dark:border-slate-700 inline-block shrink-0" />
-                        )}
-                        <span>{step.label}</span>
-                      </span>
-                      <span className={`text-[10px] font-bold ${
-                        isDone ? 'text-emerald-500' : isCurrent ? 'text-blue-500 animate-pulse' : 'text-slate-400'
-                      }`}>
-                        {isDone ? 'PASSED' : isCurrent ? 'INSPECTING' : 'QUEUED'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
 
           </div>
@@ -616,7 +526,7 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
       )}
 
       {/* ================================================================== */}
-      {/* STAGE 3A: ERROR VIEW (If backend unreachable)                      */}
+      {/* STAGE 3A: ERROR VIEW                                               */}
       {/* ================================================================== */}
       {!isScanning && !analysisResult && scanError && (
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
@@ -655,19 +565,19 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
       )}
 
       {/* ================================================================== */}
-      {/* STAGE 3B: OUTPUT / ANALYSIS RESULT VIEW                            */}
+      {/* STAGE 3B: AT-A-GLANCE OUTPUT / ANALYSIS RESULT VIEW                */}
       {/* ================================================================== */}
       {!isScanning && analysisResult && (
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4 animate-in fade-in duration-200">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 animate-in fade-in duration-200">
           
-          {/* Top Navigation Bar: Back to Input + Export Actions */}
+          {/* Top Action Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
               onClick={onResetScan}
-              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0E1526] border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 hover:border-blue-500 dark:hover:border-blue-500 transition-all shadow-xs cursor-pointer"
+              className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0E1526] border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 hover:border-sky-400 transition-all shadow-xs cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4 text-blue-500" />
+              <ArrowLeft className="w-4 h-4 text-sky-400" />
               <span>Scan Another Email</span>
             </button>
 
@@ -677,7 +587,7 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                 onClick={handleCopySummary}
                 className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0E1526] border border-slate-300 dark:border-slate-700 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all shadow-xs cursor-pointer"
               >
-                {copiedReport ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-blue-500" />}
+                {copiedReport ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5 text-sky-400" />}
                 <span>{copiedReport ? 'Copied Summary' : 'Copy Summary'}</span>
               </button>
 
@@ -686,201 +596,232 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                 onClick={handleExportJson}
                 className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#0E1526] border border-slate-300 dark:border-slate-700 text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-all shadow-xs cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-blue-500" />
+                <Download className="w-3.5 h-3.5 text-sky-400" />
                 <span>Export JSON</span>
               </button>
             </div>
           </div>
 
-          {/* Main Result Card */}
-          <div className="rounded-2xl bg-white/95 dark:bg-[#0E1526] backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-xl overflow-hidden cyber-bento-card">
-            
-            {/* Executive Verdict Banner + Risk Gauge */}
-            <div className={`p-5 sm:p-6 border-b border-slate-200 dark:border-slate-700 ${
-              isPhishing
-                ? 'bg-rose-500/10'
-                : isSuspicious
-                ? 'bg-amber-500/10'
-                : 'bg-emerald-500/10'
-            }`}>
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-                <div className="flex items-start space-x-3.5">
-                  <div className={`p-3 rounded-2xl border shrink-0 ${
+          {/* 1. HERO VERDICT BANNER + KEY HIGHLIGHTS AT A GLANCE */}
+          <div className={`rounded-2xl border-2 shadow-2xl overflow-hidden ${
+            isPhishing
+              ? 'bg-gradient-to-br from-rose-950/50 via-[#0E1526] to-[#0E1526] border-rose-500/50 shadow-rose-500/10'
+              : isSuspicious
+              ? 'bg-gradient-to-br from-amber-950/40 via-[#0E1526] to-[#0E1526] border-amber-500/50 shadow-amber-500/10'
+              : 'bg-gradient-to-br from-emerald-950/40 via-[#0E1526] to-[#0E1526] border-emerald-500/50 shadow-emerald-500/10'
+          }`}>
+            <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+              
+              <div className="space-y-3 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`text-xs font-mono font-extrabold uppercase px-3 py-1 rounded-lg shadow-sm ${
                     isPhishing
-                      ? 'bg-rose-500/15 border-rose-500/30 text-rose-500'
+                      ? 'bg-rose-600 text-white shadow-rose-600/30'
                       : isSuspicious
-                      ? 'bg-amber-500/15 border-amber-500/30 text-amber-500'
-                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-500'
+                      ? 'bg-amber-500 text-slate-950'
+                      : 'bg-emerald-600 text-white shadow-emerald-600/30'
                   }`}>
-                    {isPhishing ? (
-                      <ShieldAlert className="w-7 h-7" />
-                    ) : isSuspicious ? (
-                      <AlertTriangle className="w-7 h-7" />
-                    ) : (
-                      <ShieldCheck className="w-7 h-7" />
-                    )}
-                  </div>
+                    {analysisResult.verdictBadge || (isPhishing ? 'HIGH RISK CRITICAL' : isSuspicious ? 'SUSPICIOUS' : 'VERIFIED SAFE')}
+                  </span>
 
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`text-[11px] font-mono font-extrabold uppercase px-2.5 py-0.5 rounded-md ${
-                        isPhishing ? 'bg-rose-600 text-white' : isSuspicious ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600 text-white'
+                  <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-400/30">
+                    Model: {analysisResult.engineSource || 'Linear SVM (Calibrated)'}
+                  </span>
+
+                  <span className="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-800/80 text-slate-300 border border-white/10">
+                    {analysisResult.latency_ms || 1.2} ms
+                  </span>
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                  {analysisResult.verdictTitle || (isPhishing ? 'Zero-Day Phishing Threat Detected' : isSuspicious ? 'Suspicious Cues Detected' : 'Email Verified Clean & Safe')}
+                </h2>
+
+                {/* AT-A-GLANCE KEY TAKEAWAY CHIPS (Why it was flagged) */}
+                {highlights.length > 0 ? (
+                  <div className="pt-1 space-y-1.5">
+                    <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-rose-400 flex items-center space-x-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>Critical Flagged Triggers ({highlights.length} Detected at a Glance):</span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {highlights.slice(0, 8).map((h, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setSelectedHighlight(h)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer ${
+                            selectedHighlight?.text.toLowerCase() === h.text.toLowerCase()
+                              ? 'bg-rose-600 text-white border-rose-400 shadow-md shadow-rose-500/30'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-500/35 hover:bg-rose-500/25'
+                          }`}
+                        >
+                          "{h.text}"
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs sm:text-sm text-emerald-400 font-medium">
+                    ✓ Zero coercive urgency phrases, credential harvesting prompts, or malicious links detected.
+                  </p>
+                )}
+              </div>
+
+              {/* Right: Prominent Risk Score Gauge */}
+              <div className="p-4 rounded-2xl bg-[#070B14] border border-white/10 shrink-0 self-start lg:self-center">
+                <RiskGauge 
+                  score={analysisResult.score} 
+                  verdict={analysisResult.verdict} 
+                  confidence={analysisResult.confidence} 
+                />
+              </div>
+
+            </div>
+          </div>
+
+          {/* 2. FOUR THREAT VECTOR CARDS — ALWAYS OPEN & VISIBLE AT A GLANCE */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {vectorItems.map((item) => {
+              const Icon = item.icon;
+              const isHigh = item.score >= 60;
+              const isMedium = item.score >= 30 && item.score < 60;
+
+              return (
+                <div
+                  key={item.id}
+                  className={`p-4 rounded-2xl bg-white dark:bg-[#0E1526] border transition-all shadow-lg flex flex-col justify-between space-y-3 ${
+                    isHigh
+                      ? 'border-rose-500/45 shadow-rose-500/5'
+                      : isMedium
+                      ? 'border-amber-500/40'
+                      : 'border-emerald-500/35'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <div className={`p-1.5 rounded-lg ${
+                          isHigh ? 'bg-rose-500/15 text-rose-400' : isMedium ? 'bg-amber-500/15 text-amber-400' : 'bg-emerald-500/15 text-emerald-400'
+                        }`}>
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          {item.title}
+                        </span>
+                      </div>
+
+                      <span className={`text-sm font-mono font-extrabold ${
+                        isHigh ? 'text-rose-400' : isMedium ? 'text-amber-400' : 'text-emerald-400'
                       }`}>
-                        {analysisResult.verdictBadge || (isPhishing ? 'Phishing Threat' : isSuspicious ? 'Suspicious' : 'Legitimate')}
-                      </span>
-                      <span className="text-xs font-mono px-2.5 py-0.5 rounded-md bg-white/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-white/10">
-                        {analysisResult.engineSource || 'AI Classifier'}
-                      </span>
-                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                        {analysisResult.latency_ms || 1.2} ms
+                        {item.score}%
                       </span>
                     </div>
 
-                    <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
-                      {analysisResult.verdictTitle || (isPhishing ? 'Malicious Phishing Attack Identified' : isSuspicious ? 'Suspicious Cues Detected' : 'Email Content Verified Safe')}
-                    </h3>
+                    {/* Visual Progress Bar */}
+                    <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-900 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          isHigh ? 'bg-rose-500 shadow-[0_0_8px_#f43f5e]' : isMedium ? 'bg-amber-500' : 'bg-emerald-500'
+                        }`}
+                        style={{ width: `${Math.max(6, item.score)}%` }}
+                      />
+                    </div>
+                  </div>
 
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
-                      {isPhishing
-                        ? `Detected ${analysisResult.highlights?.length || 0} high-risk trigger phrases and coercive credential/urgency patterns.`
-                        : isSuspicious
-                        ? 'Unusual urgency detected with atypical sender address signatures. Secondary human validation is recommended.'
-                        : 'Authentic communication pattern verified. No coercive deadlines or credential extraction lures discovered.'}
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug font-medium">
+                    {item.finding}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 3. SIDE-BY-SIDE AT-A-GLANCE: HIGHLIGHTED EMAIL X-RAY + IMMEDIATE ACTION PLAYBOOK */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            {/* LEFT (7 Cols): Highlighted Email Content X-Ray + Active Phrase Explanation */}
+            <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#0E1526] border border-slate-300 dark:border-slate-700 p-5 shadow-xl space-y-4">
+              <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-white/10">
+                <div className="flex items-center space-x-2">
+                  <Eye className="w-4 h-4 text-sky-400" />
+                  <h3 className="text-xs font-mono font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
+                    Highlighted Email Content X-Ray
+                  </h3>
+                </div>
+                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-rose-500/15 text-rose-400 border border-rose-500/30 font-bold">
+                  {highlights.length} Suspicious Phrase(s) Highlighted
+                </span>
+              </div>
+
+              {/* Selected Trigger Explanation Callout */}
+              {selectedHighlight && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="font-mono font-extrabold text-rose-400 uppercase text-[10px]">
+                      [{selectedHighlight.category}] "{selectedHighlight.text}"
+                    </span>
+                    <p className="text-slate-700 dark:text-slate-200 mt-0.5">
+                      {selectedHighlight.reason}
                     </p>
                   </div>
                 </div>
+              )}
 
-                {/* Risk Score Gauge */}
-                <div className="p-3.5 rounded-xl bg-white/90 dark:bg-[#090D16] border border-slate-200 dark:border-white/10 shrink-0">
-                  <RiskGauge 
-                    score={analysisResult.score} 
-                    verdict={analysisResult.verdict} 
-                    confidence={analysisResult.confidence} 
-                  />
-                </div>
+              {/* Highlighted Email Text Box */}
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#070B14] border border-slate-200 dark:border-white/10 text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-mono leading-relaxed max-h-72 overflow-y-auto whitespace-pre-wrap">
+                {emailData.subject && (
+                  <div className="pb-2.5 mb-2.5 border-b border-slate-200 dark:border-white/10">
+                    <span className="text-slate-400">Subject: </span>
+                    <span className="font-bold">{renderHighlightedEmail(emailData.subject)}</span>
+                  </div>
+                )}
+                {renderHighlightedEmail(emailData.body)}
               </div>
             </div>
 
-            {/* Result Section Switcher Tabs */}
-            <div className="flex border-b border-slate-200 dark:border-slate-700 px-5 bg-slate-50/80 dark:bg-[#121B30] space-x-2 overflow-x-auto">
-              <button
-                type="button"
-                onClick={() => setResultTab('overview')}
-                className={`py-3 px-3 text-xs font-bold border-b-2 transition-colors flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
-                  resultTab === 'overview'
-                    ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>Threat Vector Breakdown</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setResultTab('xray')}
-                className={`py-3 px-3 text-xs font-bold border-b-2 transition-colors flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
-                  resultTab === 'xray'
-                    ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <Eye className="w-3.5 h-3.5" />
-                <span>Content X-Ray ({analysisResult.highlights?.length || 0})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setResultTab('remediation')}
-                className={`py-3 px-3 text-xs font-bold border-b-2 transition-colors flex items-center space-x-2 whitespace-nowrap cursor-pointer ${
-                  resultTab === 'remediation'
-                    ? 'border-blue-500 text-blue-600 dark:text-blue-400'
-                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Remediation Playbook</span>
-              </button>
-            </div>
-
-            {/* Tab Content Area */}
-            <div className="p-5 sm:p-6">
-              {resultTab === 'overview' && (
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    {vectorItems.map((item) => {
-                      const Icon = item.icon;
-                      const isExpanded = expandedVector === item.id;
-                      const isHigh = item.score >= 60;
-                      const isMedium = item.score >= 30 && item.score < 60;
-                      const badgeColor = isHigh 
-                        ? 'text-rose-500 bg-rose-500/10 border-rose-500/20' 
-                        : isMedium 
-                        ? 'text-amber-500 bg-amber-500/10 border-amber-500/20' 
-                        : 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20';
-
-                      return (
-                        <div 
-                          key={item.id}
-                          className="rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-200 dark:border-white/5 overflow-hidden transition-all"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setExpandedVector(isExpanded ? null : item.id)}
-                            className="w-full p-3.5 flex items-center justify-between text-left hover:bg-slate-100 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
-                          >
-                            <div className="flex items-center space-x-2.5">
-                              <Icon className={`w-4 h-4 ${isHigh ? 'text-rose-500' : isMedium ? 'text-amber-500' : 'text-emerald-500'}`} />
-                              <span className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
-                                {item.title}
-                              </span>
-                            </div>
-                            <div className="flex items-center space-x-2.5">
-                              <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded border ${badgeColor}`}>
-                                {item.score}% Risk
-                              </span>
-                              {isExpanded ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
-                            </div>
-                          </button>
-
-                          {isExpanded && (
-                            <div className="px-4 pb-3.5 pt-2 border-t border-slate-200 dark:border-white/5 text-xs text-slate-600 dark:text-slate-400 space-y-1.5">
-                              <p className="text-[11px] text-slate-500">{item.desc}</p>
-                              <div className="space-y-1 font-mono text-[11px]">
-                                {item.findings.map((f, fIdx) => (
-                                  <div key={fIdx} className="flex items-start space-x-1.5 text-slate-700 dark:text-slate-300">
-                                    <span className="text-blue-500 mt-0.5">›</span>
-                                    <span>{f}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+            {/* RIGHT (5 Cols): Recommended Security Action Playbook (Always Visible) */}
+            <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#0E1526] border border-slate-300 dark:border-slate-700 p-5 shadow-xl space-y-4">
+              <div className="flex items-center justify-between pb-2.5 border-b border-slate-200 dark:border-white/10">
+                <div className="flex items-center space-x-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <h3 className="text-xs font-mono font-extrabold uppercase tracking-wider text-slate-900 dark:text-white">
+                    Immediate Security Actions
+                  </h3>
                 </div>
-              )}
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">
+                  Playbook
+                </span>
+              </div>
 
-              {resultTab === 'xray' && (
-                <EmailXRayView 
-                  emailData={emailData} 
-                  highlights={analysisResult?.highlights || []} 
-                />
-              )}
-
-              {resultTab === 'remediation' && (
-                <ActionRecommendations 
-                  result={analysisResult}
-                  recommendations={analysisResult?.recommendations || []}
-                  verdict={analysisResult?.verdict}
-                  emailData={emailData}
-                />
-              )}
+              <div className="space-y-2.5">
+                {recommendations.map((rec, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#070B14] border border-slate-200 dark:border-white/10 flex items-start space-x-3"
+                  >
+                    <div className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 font-mono text-xs font-extrabold ${
+                      isPhishing
+                        ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                        : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                    }`}>
+                      {idx + 1}
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                        {rec.title || `Action Step ${idx + 1}`}
+                      </h4>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                        {rec.details || rec}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
           </div>
+
         </div>
       )}
 
