@@ -1,13 +1,10 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Mail, 
-  User, 
-  Send, 
-  Trash2, 
+  Search,
   ArrowLeft,
   Loader2, 
   Sparkles, 
-  Code, 
   ShieldAlert, 
   ShieldCheck, 
   AlertTriangle, 
@@ -23,10 +20,11 @@ import {
   RefreshCw,
   Copy,
   Check,
-  Sliders
+  Sliders,
+  Zap,
+  X
 } from 'lucide-react';
 import RiskGauge from './RiskGauge';
-import ScenarioPills from './ScenarioPills';
 import EmailXRayView from './EmailXRayView';
 import ActionRecommendations from './ActionRecommendations';
 import { sampleEmails } from '../data/sampleEmails';
@@ -42,12 +40,14 @@ export default function EmailInspectionWorkspace({
   onResetScan,
   activeModel
 }) {
-  const [selectedPresetId, setSelectedPresetId] = useState(sampleEmails[0]?.id || null);
-  const [showLineNumbers, setShowLineNumbers] = useState(false);
   const [expandedVector, setExpandedVector] = useState('urgency');
   const [resultTab, setResultTab] = useState('overview'); // 'overview' | 'xray' | 'remediation'
   const [copiedReport, setCopiedReport] = useState(false);
   const [activeScanStep, setActiveScanStep] = useState(0);
+  const [showPresets, setShowPresets] = useState(false);
+
+  // Start with empty input so placeholder "Enter email content here..." is visible like the reference design
+  const [inputText, setInputText] = useState('');
 
   const scanSteps = [
     { label: 'Sender DKIM / SPF Alignment', desc: 'Verifying origin authenticity, reverse DNS & typosquatting', progress: 22 },
@@ -69,43 +69,55 @@ export default function EmailInspectionWorkspace({
     return () => clearInterval(interval);
   }, [isScanning]);
 
-  const textareaRef = useRef(null);
-
-  const handleSelectPreset = (sample) => {
-    setSelectedPresetId(sample.id);
-    onSelectSample(sample);
-  };
-
-  const handleClear = () => {
-    setSelectedPresetId(null);
+  const handleInputChange = (val) => {
+    setInputText(val);
+    // Extract URLs automatically from pasted text
+    const urls = val.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+    // If pasted text starts with "Subject: ...", extract subject line automatically
+    let subject = '';
+    let body = val;
+    const subjMatch = val.match(/^Subject:\s*(.+)$/im);
+    if (subjMatch) {
+      subject = subjMatch[1].trim();
+    }
     setEmailData({
-      senderName: '',
-      senderEmail: '',
-      subject: '',
-      body: '',
-      urls: []
+      ...emailData,
+      subject: subject || emailData.subject || '',
+      body,
+      urls
     });
-    if (onResetScan) onResetScan();
   };
 
-  const handlePasteFirstSample = () => {
-    const randomSample = sampleEmails[Math.floor(Math.random() * sampleEmails.length)];
-    handleSelectPreset(randomSample);
+  const handlePickSample = (sample) => {
+    const combined = sample.subject
+      ? `Subject: ${sample.subject}\nFrom: ${sample.senderName} <${sample.senderEmail}>\n\n${sample.body}`
+      : sample.body;
+    setInputText(combined);
+    onSelectSample(sample);
+    setShowPresets(false);
+  };
+
+  const handleTriggerAnalyze = () => {
+    if (!inputText.trim() && !emailData.body.trim()) {
+      // If empty, load first phishing sample and analyze
+      const def = sampleEmails[0];
+      const combined = `Subject: ${def.subject}\nFrom: ${def.senderName} <${def.senderEmail}>\n\n${def.body}`;
+      setInputText(combined);
+      onSelectSample(def);
+      setTimeout(() => onAnalyze(), 50);
+      return;
+    }
+    onAnalyze();
   };
 
   const handleKeyDown = (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      if ((emailData.body.trim() || emailData.subject.trim()) && !isScanning) {
-        onAnalyze();
+      if (!isScanning) {
+        handleTriggerAnalyze();
       }
     }
   };
-
-  const wordCount = emailData.body.trim() ? emailData.body.trim().split(/\s+/).filter(Boolean).length : 0;
-  const charCount = emailData.body.length;
-  const lineCount = emailData.body ? emailData.body.split('\n').length : 1;
-  const isReady = (emailData.body.trim().length > 0 || emailData.subject.trim().length > 0);
 
   const handleExportJson = () => {
     if (!analysisResult) return;
@@ -188,197 +200,339 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
   const showInputStage = !isScanning && !analysisResult && !scanError;
 
   return (
-    <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4" onKeyDown={handleKeyDown}>
+    <div className="w-full relative overflow-hidden">
       
       {/* ================================================================== */}
-      {/* STAGE 1: EMAIL INPUT VIEW (Shown before clicking Analyze)          */}
+      {/* STAGE 1: HERO HOME PAGE (Matches Reference Phishing Detector UI)   */}
       {/* ================================================================== */}
       {showInputStage && (
-        <div className="space-y-4 animate-in fade-in duration-200">
+        <div className="relative min-h-[calc(100vh-7.5rem)] flex items-center justify-center px-4 sm:px-6 lg:px-12 py-10 sm:py-16">
           
-          {/* Quick-Test Preset Scenario Pills */}
-          <ScenarioPills 
-            selectedPresetId={selectedPresetId}
-            onSelectSample={handleSelectPreset}
-          />
+          {/* Ambient Deep Blue Spotlight & Bottom Horizon Arc Glow */}
+          <div className="pointer-events-none absolute -top-24 right-0 w-[550px] h-[550px] rounded-full bg-blue-600/15 dark:bg-blue-500/15 blur-[130px]" />
+          <div className="pointer-events-none absolute bottom-0 right-1/4 w-[650px] h-[220px] rounded-full bg-sky-500/15 dark:bg-sky-400/20 blur-[110px]" />
+          <svg
+            className="pointer-events-none absolute bottom-0 right-0 w-[680px] h-[140px] opacity-60 dark:opacity-80"
+            viewBox="0 0 680 140"
+            fill="none"
+          >
+            <path
+              d="M80 140 C 260 45, 480 25, 680 20"
+              stroke="url(#horizonGlow)"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+            <defs>
+              <linearGradient id="horizonGlow" x1="80" y1="140" x2="680" y2="20" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#0284c7" stopOpacity="0" />
+                <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.85" />
+                <stop offset="100%" stopColor="#60a5fa" stopOpacity="1" />
+              </linearGradient>
+            </defs>
+          </svg>
 
-          <div className="rounded-2xl bg-white/95 dark:bg-[#0E1526] backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-xl overflow-hidden transition-all duration-300 cyber-bento-card relative group">
+          <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center relative z-10">
             
-            <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-blue-500/80 to-transparent scanline-bar pointer-events-none opacity-40 group-hover:opacity-100 transition-opacity" />
-
-            {/* Header: Envelope & Payload */}
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50/80 dark:bg-[#121B30]">
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                  <Mail className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">
-                    Compose or Paste Email to Inspect
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Enter sender details, subject line, and raw email body below
-                  </p>
-                </div>
-              </div>
-
-              {/* Action Toolbar */}
-              <div className="flex items-center space-x-2">
-                <button
-                  type="button"
-                  onClick={() => setShowLineNumbers(!showLineNumbers)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono font-medium border transition-colors flex items-center space-x-1 cursor-pointer ${
-                    showLineNumbers
-                      ? 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30'
-                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Code className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Lines</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  disabled={!emailData.body && !emailData.subject && !emailData.senderEmail}
-                  className="flex items-center space-x-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-300 transition-colors disabled:opacity-40 disabled:cursor-not-allowed shadow-xs cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Clear</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Inputs Body */}
-            <div className="p-5 sm:p-6 space-y-4">
+            {/* LEFT COLUMN: Typography, Search/Paste Bar & 3 Feature Badges */}
+            <div className="lg:col-span-7 space-y-6 text-left">
               
-              {/* Sender Name & Email Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
-                    Sender Display Name
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
-                      <User className="w-3.5 h-3.5" />
-                    </div>
-                    <input
-                      type="text"
-                      value={emailData.senderName || ''}
-                      onChange={(e) => setEmailData({ ...emailData, senderName: e.target.value })}
-                      placeholder="e.g. PayPal Security Team"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100/70 hover:bg-slate-100 focus:bg-white dark:bg-[#070C18] dark:hover:bg-[#091022] dark:focus:bg-[#070C18] border border-slate-300 dark:border-slate-600/90 text-slate-900 dark:text-white text-xs sm:text-sm font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all shadow-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
-                    Sender Email Address
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
-                      <Mail className="w-3.5 h-3.5" />
-                    </div>
-                    <input
-                      type="email"
-                      value={emailData.senderEmail || ''}
-                      onChange={(e) => setEmailData({ ...emailData, senderEmail: e.target.value })}
-                      placeholder="e.g. security-alert@service-paypal-verify.com"
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-100/70 hover:bg-slate-100 focus:bg-white dark:bg-[#070C18] dark:hover:bg-[#091022] dark:focus:bg-[#070C18] border border-slate-300 dark:border-slate-600/90 text-slate-900 dark:text-white text-xs sm:text-sm font-mono placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all shadow-xs"
-                    />
-                  </div>
-                </div>
+              {/* Subtitle Eyebrow */}
+              <div className="text-xs sm:text-sm font-mono font-semibold uppercase tracking-[0.28em] text-blue-600 dark:text-sky-300/85">
+                AI POWERED CYBERSECURITY
               </div>
 
-              {/* Subject Line */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 dark:text-slate-300 mb-1.5">
-                  Subject Line
-                </label>
-                <input
-                  type="text"
-                  value={emailData.subject || ''}
-                  onChange={(e) => setEmailData({ ...emailData, subject: e.target.value })}
-                  placeholder="e.g. URGENT: Your account has been suspended due to suspicious activity"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-100/70 hover:bg-slate-100 focus:bg-white dark:bg-[#070C18] dark:hover:bg-[#091022] dark:focus:bg-[#070C18] border border-slate-300 dark:border-slate-600/90 text-slate-900 dark:text-white text-xs sm:text-sm font-medium placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all shadow-xs"
-                />
-              </div>
+              {/* Giant 2-Line Hero Heading */}
+              <h1 className="text-4xl sm:text-6xl lg:text-[64px] font-extrabold tracking-tight leading-[1.08]">
+                <span className="block text-slate-900 dark:text-white">
+                  Phishing Email
+                </span>
+                <span className="block bg-gradient-to-r from-sky-400 via-blue-400 to-blue-500 bg-clip-text text-transparent mt-1">
+                  Detector
+                </span>
+              </h1>
 
-              {/* Body / Payload Textarea */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-300">
-                    Email Message Body
-                  </label>
-                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                    Extracts hyperlinks & urgency heuristics
-                  </span>
-                </div>
+              {/* Description Paragraph */}
+              <p className="text-sm sm:text-lg text-slate-600 dark:text-slate-300/90 max-w-xl leading-relaxed font-normal">
+                Paste an email, and let our AI detect suspicious content, scams and phishing attempts.
+              </p>
 
-                <div className="relative rounded-xl border border-slate-300 dark:border-slate-600/90 bg-slate-100/70 dark:bg-[#070C18] overflow-hidden focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20 transition-all shadow-xs">
-                  <div className="flex">
-                    {showLineNumbers && (
-                      <div className="select-none py-3.5 pl-3 pr-2 bg-slate-200/60 dark:bg-[#0C1322] border-r border-slate-300 dark:border-slate-700 text-right text-slate-400 dark:text-slate-500 font-mono text-xs leading-relaxed shrink-0 w-10 overflow-hidden">
-                        {Array.from({ length: Math.max(1, lineCount) }).map((_, idx) => (
-                          <div key={idx}>{idx + 1}</div>
-                        ))}
-                      </div>
-                    )}
-
-                    <textarea
-                      ref={textareaRef}
-                      rows={8}
-                      value={emailData.body || ''}
-                      onChange={(e) => setEmailData({ ...emailData, body: e.target.value })}
-                      placeholder="Paste raw or complete email body here..."
-                      className="w-full p-3.5 bg-transparent text-slate-900 dark:text-white text-xs sm:text-sm font-mono leading-relaxed placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none resize-y min-h-[190px]"
-                    />
+              {/* Sleek Pill Input Container with Integrated Analyze Button */}
+              <div className="pt-2 max-w-2xl space-y-3">
+                <div className="relative flex items-center w-full rounded-2xl bg-white/95 dark:bg-[#0B162C]/90 border border-slate-300 dark:border-sky-400/30 shadow-[0_0_35px_rgba(14,165,233,0.15)] focus-within:border-sky-400 focus-within:shadow-[0_0_40px_rgba(56,189,248,0.3)] transition-all duration-300 p-2 sm:p-2.5">
+                  
+                  {/* Left Mail Icon */}
+                  <div className="pl-3 pr-2.5 text-slate-400 dark:text-slate-300/80 shrink-0 flex items-center">
+                    <Mail className="w-5 h-5" />
                   </div>
 
-                  {(!emailData.body && !emailData.subject) && (
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <button
-                        type="button"
-                        onClick={handlePasteFirstSample}
-                        className="pointer-events-auto px-4 py-2 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 text-xs font-mono font-semibold flex items-center space-x-2 transition-transform hover:scale-105 shadow-sm cursor-pointer"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Paste Quick Threat Sample</span>
-                      </button>
+                  {/* Email Content Input / Auto-Resizing Single-or-Multi-Line Input */}
+                  <textarea
+                    rows={inputText.includes('\n') ? 3 : 1}
+                    value={inputText}
+                    onChange={(e) => handleInputChange(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder="Enter email content here..."
+                    className="w-full py-2.5 px-1 bg-transparent text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400/80 text-sm sm:text-base focus:outline-none resize-none leading-relaxed font-sans"
+                  />
+
+                  {/* Clear button when text is present */}
+                  {inputText && (
+                    <button
+                      type="button"
+                      onClick={() => handleInputChange('')}
+                      className="p-1.5 mr-1 text-slate-400 hover:text-slate-200 rounded-lg transition-colors cursor-pointer"
+                      title="Clear text"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  )}
+
+                  {/* Glowing Blue Analyze Button */}
+                  <button
+                    type="button"
+                    onClick={handleTriggerAnalyze}
+                    disabled={isScanning}
+                    className="shrink-0 flex items-center space-x-2 px-6 sm:px-7 py-3 sm:py-3.5 rounded-xl bg-gradient-to-r from-blue-500 via-blue-500 to-sky-400 hover:from-blue-400 hover:to-sky-300 text-white font-bold text-sm sm:text-base shadow-[0_0_25px_rgba(56,189,248,0.55)] hover:shadow-[0_0_35px_rgba(56,189,248,0.8)] transition-all duration-200 cursor-pointer"
+                  >
+                    <Search className="w-4 h-4 stroke-[2.5]" />
+                    <span>Analyze</span>
+                  </button>
+                </div>
+
+                {/* Subtle Sample Selector Link for Quick Testing */}
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 pl-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowPresets(!showPresets)}
+                    className="inline-flex items-center space-x-1 text-sky-600 dark:text-sky-400 hover:underline font-medium cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{showPresets ? 'Hide sample emails' : 'Try a sample phishing or safe email'}</span>
+                  </button>
+
+                  {showPresets && (
+                    <div className="w-full flex flex-wrap gap-1.5 pt-1 animate-in fade-in duration-150">
+                      {sampleEmails.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => handlePickSample(s)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#101E38] hover:bg-blue-500/20 border border-slate-300 dark:border-sky-500/25 text-xs text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                        >
+                          {s.name.split(' - ')[0]}
+                        </button>
+                      ))}
                     </div>
                   )}
                 </div>
               </div>
 
-            </div>
+              {/* 3 Feature Trust Items (Instant Results | Advanced AI | Your Privacy First) */}
+              <div className="pt-4 flex flex-wrap items-center gap-4 sm:gap-7 text-xs sm:text-sm text-slate-600 dark:text-slate-300/90 font-medium">
+                <div className="flex items-center space-x-2.5">
+                  <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400 fill-sky-400/20" />
+                  <span>Instant Results</span>
+                </div>
 
-            {/* Bottom Footer & Run CTA */}
-            <div className="px-5 py-4 border-t border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/60 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <div className="flex items-center space-x-2 text-xs font-mono text-slate-500 dark:text-slate-400">
-                <span className="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
-                  {wordCount} words
-                </span>
-                <span>·</span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
-                  {charCount} chars
-                </span>
-                <span className="hidden sm:inline">·</span>
-                <span className="hidden sm:inline text-[11px] text-slate-500">
-                  Ctrl + Enter to analyze
-                </span>
+                <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
+
+                <div className="flex items-center space-x-2.5">
+                  <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400" />
+                  <span>Advanced AI</span>
+                </div>
+
+                <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
+
+                <div className="flex items-center space-x-2.5">
+                  <Lock className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400" />
+                  <span>Your Privacy First</span>
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={onAnalyze}
-                disabled={!isReady || isScanning}
-                className="relative overflow-hidden w-full sm:w-auto flex items-center justify-center space-x-2.5 px-8 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-extrabold shadow-lg shadow-blue-500/30 hover:shadow-blue-500/50 transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed group"
-              >
-                <span className="absolute inset-x-0 h-[2px] bg-white/60 scanline-bar pointer-events-none" />
-                <Send className="w-4 h-4 text-white group-hover:translate-x-0.5 transition-transform" />
-                <span>Run AI Threat Analysis</span>
-              </button>
+            </div>
+
+            {/* RIGHT COLUMN: 3D Metallic Envelope + Orbiting Ring + Glowing Shield with Padlock */}
+            <div className="lg:col-span-5 flex items-center justify-center relative">
+              <div className="relative w-full max-w-[440px] aspect-square flex items-center justify-center select-none">
+                
+                {/* Ambient Backlight Behind Shield & Envelope */}
+                <div className="absolute w-72 h-72 rounded-full bg-blue-500/25 dark:bg-sky-500/25 blur-3xl animate-pulse" />
+
+                <svg
+                  viewBox="0 0 460 420"
+                  className="w-full h-full drop-shadow-[0_20px_50px_rgba(14,165,233,0.3)]"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <defs>
+                    {/* 3D Dark Metallic Navy Envelope Body Gradient */}
+                    <linearGradient id="envBody" x1="60" y1="70" x2="360" y2="290" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#1E3A6E" />
+                      <stop offset="45%" stopColor="#0F2147" />
+                      <stop offset="100%" stopColor="#071026" />
+                    </linearGradient>
+
+                    {/* Envelope Top Flap Metallic Highlight */}
+                    <linearGradient id="envFlap" x1="80" y1="70" x2="350" y2="210" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#3B66B2" />
+                      <stop offset="50%" stopColor="#193366" />
+                      <stop offset="100%" stopColor="#0C1B3A" />
+                    </linearGradient>
+
+                    {/* Envelope Rim Light */}
+                    <linearGradient id="envEdge" x1="70" y1="70" x2="360" y2="280" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.9" />
+                      <stop offset="50%" stopColor="#3B82F6" stopOpacity="0.5" />
+                      <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.2" />
+                    </linearGradient>
+
+                    {/* Glowing Cyan-Blue Shield Outer Gradient */}
+                    <linearGradient id="shieldOuter" x1="250" y1="165" x2="400" y2="375" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#7DD3FC" />
+                      <stop offset="45%" stopColor="#3B82F6" />
+                      <stop offset="100%" stopColor="#1D4ED8" />
+                    </linearGradient>
+
+                    {/* Shield Inner Glass Gradient */}
+                    <linearGradient id="shieldInner" x1="265" y1="185" x2="385" y2="355" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#1E40AF" stopOpacity="0.92" />
+                      <stop offset="55%" stopColor="#0F296B" stopOpacity="0.95" />
+                      <stop offset="100%" stopColor="#091538" stopOpacity="0.98" />
+                    </linearGradient>
+
+                    {/* Orbit Ring Gradient */}
+                    <linearGradient id="orbitGrad" x1="20" y1="260" x2="440" y2="120" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.1" />
+                      <stop offset="30%" stopColor="#7DD3FC" stopOpacity="0.95" />
+                      <stop offset="70%" stopColor="#3B82F6" stopOpacity="0.75" />
+                      <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.15" />
+                    </linearGradient>
+
+                    {/* Padlock Glow */}
+                    <linearGradient id="lockGrad" x1="300" y1="225" x2="350" y2="310" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#E0F2FE" />
+                      <stop offset="100%" stopColor="#7DD3FC" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Back half of Orbiting Light Ring */}
+                  <ellipse
+                    cx="235"
+                    cy="205"
+                    rx="200"
+                    ry="62"
+                    transform="rotate(-18 235 205)"
+                    stroke="url(#orbitGrad)"
+                    strokeWidth="2.5"
+                    strokeDasharray="6 2"
+                    opacity="0.55"
+                  />
+
+                  {/* 3D Tilted Envelope Base Shadow */}
+                  <g transform="rotate(-8 215 180)">
+                    {/* Back 3D Extrusion Depth */}
+                    <rect
+                      x="76"
+                      y="86"
+                      width="276"
+                      height="186"
+                      rx="20"
+                      fill="#050B1A"
+                      stroke="#1E3A8A"
+                      strokeWidth="1.5"
+                    />
+
+                    {/* Main Envelope Body */}
+                    <rect
+                      x="70"
+                      y="80"
+                      width="276"
+                      height="186"
+                      rx="20"
+                      fill="url(#envBody)"
+                      stroke="url(#envEdge)"
+                      strokeWidth="2.5"
+                    />
+
+                    {/* Bottom Envelope Crease Lines */}
+                    <path
+                      d="M74 260 L190 175 M342 260 L226 175"
+                      stroke="#3B82F6"
+                      strokeOpacity="0.35"
+                      strokeWidth="2"
+                    />
+
+                    {/* Top Envelope Flap (3D Rounded V-Flap) */}
+                    <path
+                      d="M73 88 L194 184 C203 191 215 191 224 184 L343 88 C340 82 334 80 326 80 L90 80 C82 80 76 82 73 88 Z"
+                      fill="url(#envFlap)"
+                      stroke="url(#envEdge)"
+                      strokeWidth="2.2"
+                    />
+                  </g>
+
+                  {/* Front Glowing Arc of Orbiting Light Ring */}
+                  <path
+                    d="M 48 265 C 110 315, 340 245, 422 145"
+                    stroke="url(#orbitGrad)"
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                  />
+
+                  {/* Sparkle Nodes along Orbit Ring */}
+                  <circle cx="155" cy="268" r="3.5" fill="#E0F2FE" />
+                  <circle cx="155" cy="268" r="9" fill="#38BDF8" fillOpacity="0.35" />
+                  <circle cx="412" cy="155" r="3" fill="#BAE6FD" />
+
+                  {/* Foreground 3D Glowing Cybersecurity Shield */}
+                  <g filter="drop-shadow(0 0 25px rgba(56, 189, 248, 0.55))">
+                    {/* Shield Outer Neon Bevel */}
+                    <path
+                      d="M325 162 L398 188 V264 C398 318 364 358 325 376 C286 358 252 318 252 264 V188 L325 162 Z"
+                      fill="url(#shieldOuter)"
+                      stroke="#BAE6FD"
+                      strokeWidth="2.5"
+                    />
+
+                    {/* Shield Inner Dark Glass Core */}
+                    <path
+                      d="M325 174 L386 196 V262 C386 309 357 344 325 360 C293 344 264 309 264 262 V196 L325 174 Z"
+                      fill="url(#shieldInner)"
+                      stroke="#38BDF8"
+                      strokeOpacity="0.6"
+                      strokeWidth="1.5"
+                    />
+
+                    {/* Padlock Shackle inside Shield */}
+                    <path
+                      d="M307 254 V236 C307 225 315 217 325 217 C335 217 343 225 343 236 V254"
+                      stroke="url(#lockGrad)"
+                      strokeWidth="8"
+                      strokeLinecap="round"
+                    />
+
+                    {/* Padlock Body inside Shield */}
+                    <rect
+                      x="297"
+                      y="252"
+                      width="56"
+                      height="46"
+                      rx="10"
+                      fill="url(#lockGrad)"
+                    />
+
+                    {/* Padlock Keyhole */}
+                    <circle cx="325" cy="271" r="5" fill="#0F296B" />
+                    <path
+                      d="M325 274 V286"
+                      stroke="#0F296B"
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                    />
+                  </g>
+                </svg>
+
+              </div>
             </div>
 
           </div>
@@ -389,73 +543,75 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
       {/* STAGE 2: SCANNING IN PROGRESS VIEW                                 */}
       {/* ================================================================== */}
       {isScanning && (
-        <div className="rounded-2xl bg-white/95 dark:bg-[#0E1526] backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-xl p-6 sm:p-8 flex flex-col items-center justify-center space-y-6 animate-in fade-in duration-200">
-          
-          <div className="relative w-40 h-40 rounded-full border border-blue-500/30 flex items-center justify-center bg-blue-950/20 shadow-[0_0_30px_rgba(59,130,246,0.15)]">
-            <div className="absolute inset-3 rounded-full border border-blue-500/20" />
-            <div className="absolute inset-8 rounded-full border border-blue-500/15" />
-            <div className="absolute inset-14 rounded-full border border-blue-500/15" />
-            <div className="absolute inset-0 rounded-full radar-sweep-cone pointer-events-none" />
-            <div className="absolute inset-x-0 top-1/2 h-px bg-blue-500/20 -translate-y-1/2" />
-            <div className="absolute inset-y-0 left-1/2 w-px bg-blue-500/20 -translate-x-1/2" />
-            <div className="relative z-10 w-3 h-3 rounded-full bg-blue-500 shadow-lg shadow-blue-500/50 animate-ping" />
-            <div className="absolute z-10 w-2.5 h-2.5 rounded-full bg-blue-400" />
-          </div>
-
-          <div className="text-center space-y-1.5 max-w-md">
-            <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-mono font-bold tracking-wider uppercase">
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>{scanSteps[activeScanStep].label}...</span>
-            </div>
-            <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
-              {scanSteps[activeScanStep].desc}
-            </p>
-          </div>
-
-          <div className="w-full max-w-lg space-y-2 font-mono text-xs">
-            <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-400 transition-all duration-500 ease-out"
-                style={{ width: `${scanSteps[activeScanStep].progress}%` }}
-              />
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
+          <div className="rounded-2xl bg-white/95 dark:bg-[#0E1526] backdrop-blur-md border border-slate-300 dark:border-slate-700 shadow-xl p-6 sm:p-8 flex flex-col items-center justify-center space-y-6 animate-in fade-in duration-200">
+            
+            <div className="relative w-40 h-40 rounded-full border border-blue-500/30 flex items-center justify-center bg-blue-950/20 shadow-[0_0_30px_rgba(59,130,246,0.15)]">
+              <div className="absolute inset-3 rounded-full border border-blue-500/20" />
+              <div className="absolute inset-8 rounded-full border border-blue-500/15" />
+              <div className="absolute inset-14 rounded-full border border-blue-500/15" />
+              <div className="absolute inset-0 rounded-full radar-sweep-cone pointer-events-none" />
+              <div className="absolute inset-x-0 top-1/2 h-px bg-blue-500/20 -translate-y-1/2" />
+              <div className="absolute inset-y-0 left-1/2 w-px bg-blue-500/20 -translate-x-1/2" />
+              <div className="relative z-10 w-3 h-3 rounded-full bg-blue-500 shadow-lg shadow-blue-500/50 animate-ping" />
+              <div className="absolute z-10 w-2.5 h-2.5 rounded-full bg-blue-400" />
             </div>
 
-            <div className="space-y-1.5 pt-2">
-              {scanSteps.map((step, idx) => {
-                const isDone = idx < activeScanStep;
-                const isCurrent = idx === activeScanStep;
-                return (
-                  <div 
-                    key={idx}
-                    className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
-                      isCurrent
-                        ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400 shadow-sm'
-                        : isDone
-                        ? 'bg-slate-50 dark:bg-slate-900/50 border-slate-200/60 dark:border-white/5 text-slate-700 dark:text-slate-300'
-                        : 'bg-transparent border-transparent text-slate-400 dark:text-slate-600 opacity-60'
-                    }`}
-                  >
-                    <span className="flex items-center space-x-2">
-                      {isDone ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                      ) : isCurrent ? (
-                        <Loader2 className="w-4 h-4 text-blue-500 animate-spin shrink-0" />
-                      ) : (
-                        <span className="w-4 h-4 rounded-full border border-slate-400 dark:border-slate-700 inline-block shrink-0" />
-                      )}
-                      <span>{step.label}</span>
-                    </span>
-                    <span className={`text-[10px] font-bold ${
-                      isDone ? 'text-emerald-500' : isCurrent ? 'text-blue-500 animate-pulse' : 'text-slate-400'
-                    }`}>
-                      {isDone ? 'PASSED' : isCurrent ? 'INSPECTING' : 'QUEUED'}
-                    </span>
-                  </div>
-                );
-              })}
+            <div className="text-center space-y-1.5 max-w-md">
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-600 dark:text-blue-400 text-xs font-mono font-bold tracking-wider uppercase">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>{scanSteps[activeScanStep].label}...</span>
+              </div>
+              <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                {scanSteps[activeScanStep].desc}
+              </p>
             </div>
-          </div>
 
+            <div className="w-full max-w-lg space-y-2 font-mono text-xs">
+              <div className="w-full bg-slate-200 dark:bg-slate-800 h-2 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-400 transition-all duration-500 ease-out"
+                  style={{ width: `${scanSteps[activeScanStep].progress}%` }}
+                />
+              </div>
+
+              <div className="space-y-1.5 pt-2">
+                {scanSteps.map((step, idx) => {
+                  const isDone = idx < activeScanStep;
+                  const isCurrent = idx === activeScanStep;
+                  return (
+                    <div 
+                      key={idx}
+                      className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
+                        isCurrent
+                          ? 'bg-blue-500/10 border-blue-500/30 text-blue-600 dark:text-blue-400 shadow-sm'
+                          : isDone
+                          ? 'bg-slate-50 dark:bg-slate-900/50 border-slate-200/60 dark:border-white/5 text-slate-700 dark:text-slate-300'
+                          : 'bg-transparent border-transparent text-slate-400 dark:text-slate-600 opacity-60'
+                      }`}
+                    >
+                      <span className="flex items-center space-x-2">
+                        {isDone ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                        ) : isCurrent ? (
+                          <Loader2 className="w-4 h-4 text-blue-500 animate-spin shrink-0" />
+                        ) : (
+                          <span className="w-4 h-4 rounded-full border border-slate-400 dark:border-slate-700 inline-block shrink-0" />
+                        )}
+                        <span>{step.label}</span>
+                      </span>
+                      <span className={`text-[10px] font-bold ${
+                        isDone ? 'text-emerald-500' : isCurrent ? 'text-blue-500 animate-pulse' : 'text-slate-400'
+                      }`}>
+                        {isDone ? 'PASSED' : isCurrent ? 'INSPECTING' : 'QUEUED'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+          </div>
         </div>
       )}
 
@@ -463,35 +619,37 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
       {/* STAGE 3A: ERROR VIEW (If backend unreachable)                      */}
       {/* ================================================================== */}
       {!isScanning && !analysisResult && scanError && (
-        <div className="rounded-2xl bg-white/95 dark:bg-[#0E1526] border border-rose-500/30 shadow-xl p-6 sm:p-8 flex flex-col items-center justify-center space-y-4 text-center animate-in fade-in duration-200">
-          <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-500">
-            <AlertTriangle className="w-7 h-7" />
-          </div>
-          <div className="space-y-1.5 max-w-md">
-            <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
-              Inference Request Failed
-            </h4>
-            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              {scanError}
-            </p>
-          </div>
-          <div className="flex items-center space-x-3 pt-2">
-            <button
-              type="button"
-              onClick={onResetScan}
-              className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all inline-flex items-center space-x-1.5 cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Email Input</span>
-            </button>
-            <button
-              type="button"
-              onClick={onAnalyze}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-all inline-flex items-center space-x-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Retry Analysis</span>
-            </button>
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10">
+          <div className="rounded-2xl bg-white/95 dark:bg-[#0E1526] border border-rose-500/30 shadow-xl p-6 sm:p-8 flex flex-col items-center justify-center space-y-4 text-center animate-in fade-in duration-200">
+            <div className="w-14 h-14 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-500">
+              <AlertTriangle className="w-7 h-7" />
+            </div>
+            <div className="space-y-1.5 max-w-md">
+              <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Inference Request Failed
+              </h4>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {scanError}
+              </p>
+            </div>
+            <div className="flex items-center space-x-3 pt-2">
+              <button
+                type="button"
+                onClick={onResetScan}
+                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all inline-flex items-center space-x-1.5 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Detector</span>
+              </button>
+              <button
+                type="button"
+                onClick={onAnalyze}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-all inline-flex items-center space-x-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry Analysis</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -500,7 +658,7 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
       {/* STAGE 3B: OUTPUT / ANALYSIS RESULT VIEW                            */}
       {/* ================================================================== */}
       {!isScanning && analysisResult && (
-        <div className="space-y-4 animate-in fade-in duration-200">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4 animate-in fade-in duration-200">
           
           {/* Top Navigation Bar: Back to Input + Export Actions */}
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -510,7 +668,7 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
               className="inline-flex items-center space-x-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0E1526] border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 hover:border-blue-500 dark:hover:border-blue-500 transition-all shadow-xs cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4 text-blue-500" />
-              <span>Scan Another Email / Edit Input</span>
+              <span>Scan Another Email</span>
             </button>
 
             <div className="flex items-center space-x-2">
@@ -603,7 +761,7 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
               </div>
             </div>
 
-            {/* Result Section Switcher Tabs (Threat Breakdown | Content X-Ray | Remediation) */}
+            {/* Result Section Switcher Tabs */}
             <div className="flex border-b border-slate-200 dark:border-slate-700 px-5 bg-slate-50/80 dark:bg-[#121B30] space-x-2 overflow-x-auto">
               <button
                 type="button"
@@ -649,23 +807,6 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
             <div className="p-5 sm:p-6">
               {resultTab === 'overview' && (
                 <div className="space-y-4">
-                  {/* Inspected Envelope Summary Bar */}
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#090D16] border border-slate-200 dark:border-white/5 text-xs font-mono flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="truncate">
-                      <span className="text-slate-500">From: </span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200">
-                        {emailData.senderName || 'Unknown'} &lt;{emailData.senderEmail || 'no-sender'}&gt;
-                      </span>
-                    </div>
-                    <div className="truncate">
-                      <span className="text-slate-500">Subject: </span>
-                      <span className="font-bold text-slate-800 dark:text-slate-200">
-                        {emailData.subject || '(No Subject)'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* 4 Vector Accordions */}
                   <div className="space-y-2">
                     {vectorItems.map((item) => {
                       const Icon = item.icon;

@@ -132,8 +132,7 @@ export default function App() {
                 onResetScan={handleReset}
               />
             ) : (
-              <div className="space-y-4">
-                <HeroBanner />
+              <div>
                 <EmailInspectionWorkspace
                   emailData={emailData}
                   setEmailData={setEmailData}
