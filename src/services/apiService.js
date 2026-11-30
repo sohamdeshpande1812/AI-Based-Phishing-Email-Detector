@@ -8,8 +8,126 @@ export const DEFAULT_BACKEND_URL =
   'https://ai-based-phishing-email-detector-embr.onrender.com/api/analyze';
 
 /**
- * Get current backend configuration - exclusively connects to FastAPI ML Microservice
+ * Pattern dictionary for extracting phrase-level Content X-Ray highlights from email subject & body
  */
+const XRAY_PATTERNS = [
+  {
+    regex: /\b(urgent|immediately|immediate action|within 24 hours|within 12 hours| within 2 hours|act now|asap|final notice|overdue)\b/gi,
+    category: 'Urgency & Deadline Coercion',
+    severity: 'high',
+    reason: 'Creates artificial time pressure to induce panic and bypass rational security verification.'
+  },
+  {
+    regex: /\b(suspended|locked|terminated|deactivated|restricted|compromised|unauthorized|unusual activity|security alert|at risk|temporary lock)\b/gi,
+    category: 'Account Lockout / Fear Trigger',
+    severity: 'high',
+    reason: 'Manipulates fear of account loss or unauthorized access to force immediate compliance.'
+  },
+  {
+    regex: /\b(verify your account|verify your identity|confirm your identity|verify credentials|validate now|login portal|update your account|confirm pin|password expires|reset your password)\b/gi,
+    category: 'Credential Harvesting Lure',
+    severity: 'high',
+    reason: 'Direct solicitation of authentication credentials or session validation on an external portal.'
+  },
+  {
+    regex: /\b(direct deposit|wire transfer|bank account|credit card|w-2|tax withholding|invoice #?\w+|remittance|payment method|ssn|routing number)\b/gi,
+    category: 'Financial / BEC Harvesting',
+    severity: 'high',
+    reason: 'Targets payroll, banking, or invoicing workflows consistent with Business Email Compromise (BEC).'
+  },
+  {
+    regex: /https?:\/\/[^\s"'<>]+/gi,
+    category: 'Embedded Hyperlink / Endpoint',
+    severity: 'medium',
+    reason: 'External hyperlink extracted from payload; verify root domain authenticity before visiting.'
+  },
+  {
+    regex: /\b(dear customer|dear valued customer|dear user|attention:|dear account holder)\b/gi,
+    category: 'Generic Impersonal Salutation',
+    severity: 'medium',
+    reason: 'Mass phishing campaigns frequently use generic greetings instead of verified account holder names.'
+  }
+];
+
+export function extractEmailHighlights(subject = '', body = '', verdict = 'phishing') {
+  const fullText = `${subject}\n${body}`;
+  const foundMap = new Map();
+
+  for (const rule of XRAY_PATTERNS) {
+    const matches = fullText.match(rule.regex) || [];
+    for (const rawMatch of matches) {
+      const cleaned = rawMatch.trim().replace(/[.,;!?]+$/, '');
+      if (cleaned.length < 3) continue;
+      const key = cleaned.toLowerCase();
+      if (!foundMap.has(key)) {
+        const isUrl = cleaned.startsWith('http://') || cleaned.startsWith('https://');
+        const suspiciousTld = /\.(xyz|top|click|info|net|tk|pw|ru|cn)(\/|$)/i.test(cleaned);
+        foundMap.set(key, {
+          text: cleaned,
+          category: rule.category,
+          severity: isUrl && (suspiciousTld || verdict === 'phishing') ? 'high' : rule.severity,
+          reason: isUrl && (suspiciousTld || verdict === 'phishing')
+            ? 'Unverified external link or high-risk domain extension flagged as a potential credential capture endpoint.'
+            : rule.reason
+        });
+      }
+    }
+  }
+
+  return Array.from(foundMap.values()).slice(0, 14);
+}
+
+export function buildStructuredRecommendations(verdict, senderEmail = '', urls = []) {
+  if (verdict === 'phishing') {
+    return [
+      {
+        title: 'Do Not Click Links or Submit Credentials',
+        details: `Block all interaction with embedded links${urls.length ? ` (${urls[0]})` : ''} and never enter passwords, MFA codes, or financial details.`
+      },
+      {
+        title: 'Quarantine & Block Sender Domain at Gateway',
+        details: `Add ${senderEmail || 'the sender address'} and its originating domain/IP to the enterprise Secure Email Gateway (SEG) blocklist.`
+      },
+      {
+        title: 'Report to Security Operations Center (SOC)',
+        details: 'Forward the raw RFC 822 message headers (.eml) to your incident response team for threat-hunting and IOC extraction.'
+      },
+      {
+        title: 'Reset Credentials & Enforce Phishing-Resistant MFA',
+        details: 'If any link was clicked, immediately revoke active OAuth/SSO tokens, rotate passwords, and enforce FIDO2/WebAuthn MFA.'
+      }
+    ];
+  }
+
+  if (verdict === 'suspicious') {
+    return [
+      {
+        title: 'Perform Out-of-Band Sender Verification',
+        details: `Verify the request independently by contacting ${senderEmail || 'the sender'} via a known internal phone number or directory channel.`
+      },
+      {
+        title: 'Inspect Link Destination & Domain Age',
+        details: 'Hover over embedded URLs to confirm the actual destination domain matches the official corporate root domain.'
+      },
+      {
+        title: 'Avoid Downloading Unsolicited Attachments',
+        details: 'Scan any attached documents or archives in an isolated sandbox before opening.'
+      }
+    ];
+  }
+
+  return [
+    {
+      title: 'Email Verified Clean — Safe for Standard Handling',
+      details: 'No coercive social engineering, domain spoofing, or credential harvesting patterns were detected by the AI model.'
+    },
+    {
+      title: 'Maintain Standard Zero-Trust Hygiene',
+      details: 'Continue verifying unexpected financial or credential changes through established secondary approval workflows.'
+    }
+  ];
+}
+
 export function getBackendConfig() {
   let url = localStorage.getItem(STORAGE_KEYS.BACKEND_URL);
   if (!url || url === 'http://localhost:8001/api/analyze' || url === 'http://localhost:8000/api/analyze' || url === '/api/analyze' || url.trim() === '') {
@@ -18,21 +136,15 @@ export function getBackendConfig() {
       localStorage.setItem(STORAGE_KEYS.BACKEND_URL, DEFAULT_BACKEND_URL);
     } catch (_) {}
   }
-  const activeModel = localStorage.getItem(STORAGE_KEYS.ACTIVE_MODEL) || 'auto'; // 'auto' | 'rf' | 'bilstm' | 'bert'
+  const activeModel = localStorage.getItem(STORAGE_KEYS.ACTIVE_MODEL) || 'auto';
   return { mode: 'custom', url, activeModel };
 }
 
-/**
- * Save backend configuration
- */
 export function saveBackendConfig(mode, url, activeModel) {
   if (url !== undefined) localStorage.setItem(STORAGE_KEYS.BACKEND_URL, url);
   if (activeModel !== undefined) localStorage.setItem(STORAGE_KEYS.ACTIVE_MODEL, activeModel);
 }
 
-/**
- * Test custom FastAPI ML Microservice connection
- */
 export async function testBackendConnection(url) {
   try {
     const cleanUrl = (url || DEFAULT_BACKEND_URL).trim().replace(/\/+$/, '');
@@ -64,9 +176,6 @@ export async function testBackendConnection(url) {
   }
 }
 
-/**
- * Fetch comparative benchmark results from the ML backend
- */
 export async function fetchBenchmarkData() {
   const { url } = getBackendConfig();
   const cleanUrl = (url || DEFAULT_BACKEND_URL).trim().replace(/\/+$/, '');
@@ -88,11 +197,6 @@ export async function fetchBenchmarkData() {
   return null;
 }
 
-/**
- * Main AI Model Analysis Execution Function
- * Directly executes inference via PyTorch / Scikit-Learn backend.
- * Zero client-side fallback — strictly runs on AI models.
- */
 export async function runEmailAnalysis(emailData, modelOverride = null) {
   const { url, activeModel } = getBackendConfig();
   const targetModel = modelOverride || activeModel || 'auto';
@@ -127,7 +231,20 @@ export async function runEmailAnalysis(emailData, modelOverride = null) {
     const isPhish = verdict === 'phishing';
     const isSusp = verdict === 'suspicious';
 
-    // Format final standardized payload expected by all visual HUDs and tabs
+    const extractedHighlights = (backendResult.highlights && backendResult.highlights.length > 0)
+      ? backendResult.highlights
+      : extractEmailHighlights(emailData.subject, emailData.body, verdict);
+
+    const rawRecs = (backendResult.recommendations && backendResult.recommendations.length > 0)
+      ? backendResult.recommendations
+      : buildStructuredRecommendations(verdict, emailData.senderEmail, emailData.urls || []);
+
+    const normalizedRecommendations = rawRecs.map((rec, idx) =>
+      typeof rec === 'string'
+        ? { title: `Action Step ${idx + 1}`, details: rec }
+        : rec
+    );
+
     return {
       ...backendResult,
       score,
@@ -148,7 +265,7 @@ export async function runEmailAnalysis(emailData, modelOverride = null) {
       redFlags: backendResult.redFlags || (isPhish ? [
         'Adversarial psychological coercion and urgency triggers identified',
         'Direct prompt soliciting account credentials or verification actions',
-        'Model self-attention flagged anomalous syntactic pattern'
+        'Model classification flagged anomalous syntactic & domain pattern'
       ] : isSusp ? [
         'Elevated urgency phrasing requires manual inspection'
       ] : [
@@ -164,14 +281,8 @@ export async function runEmailAnalysis(emailData, modelOverride = null) {
         isSuspicious: isPhish,
         reasons: isPhish ? ['Model classified sender context as deceptive'] : ['Sender domain matches standard verified heuristics']
       },
-      highlights: backendResult.highlights || [],
-      recommendations: backendResult.recommendations || (isPhish ? [
-        'Do not click any embedded links or provide login credentials',
-        'Report this email directly to your internal security operations center (SOC)',
-        'Quarantine this message across gateway mail filters'
-      ] : [
-        'Message appears authentic. Continue normal handling with standard caution'
-      ])
+      highlights: extractedHighlights,
+      recommendations: normalizedRecommendations
     };
   } catch (err) {
     console.error('AI Model Inference Error:', err);

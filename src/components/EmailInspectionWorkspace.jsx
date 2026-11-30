@@ -817,6 +817,7 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
 
               {modalView === 'remediation' && (
                 <ActionRecommendations 
+                  result={analysisResult}
                   recommendations={analysisResult?.recommendations || []}
                   verdict={analysisResult?.verdict}
                   emailData={emailData}
