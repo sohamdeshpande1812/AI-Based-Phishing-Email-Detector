@@ -12,7 +12,10 @@ import {
   Mail, 
   Sun, 
   Moon,
-  Check
+  Check,
+  TrendingUp,
+  Sliders,
+  Filter
 } from 'lucide-react';
 
 export default function Navbar({ 
@@ -29,10 +32,14 @@ export default function Navbar({
   const [modelDropdownOpen, setModelDropdownOpen] = useState(false);
 
   const modelMetadata = {
-    auto: { shortName: 'Auto', name: 'Auto (Best Ready)', icon: Cpu, latency: 'Dynamic', badge: 'Auto' },
-    rf: { shortName: 'Random Forest', name: 'Random Forest', icon: Zap, latency: '0.13 ms', badge: 'Fastest' },
-    bilstm: { shortName: 'Bi-LSTM', name: 'Bi-LSTM Neural', icon: Layers, latency: '1.91 ms', badge: 'Sequential' },
-    bert: { shortName: 'BERT', name: 'BERT Transformer', icon: BrainCircuit, latency: '86.2 ms', badge: '99.9% Acc' }
+    auto: { shortName: 'Auto (#1 Best)', name: 'Auto (Best Model)', icon: Cpu, latency: 'Dynamic', badge: 'Auto' },
+    svm: { shortName: 'Linear SVM', name: 'Linear SVM (Calibrated)', icon: TrendingUp, latency: '0.01 ms', badge: '#1 Accuracy' },
+    lr: { shortName: 'Logistic Reg', name: 'Logistic Regression (L2)', icon: Sliders, latency: '0.01 ms', badge: '98.5% Acc' },
+    gb: { shortName: 'GradBoost', name: 'Gradient Boosting (HistGBDT)', icon: BarChart3, latency: '0.01 ms', badge: '0.999 AUC' },
+    rf: { shortName: 'Random Forest', name: 'Random Forest (150 Trees)', icon: Zap, latency: '0.02 ms', badge: 'Ensemble' },
+    nb: { shortName: 'Naive Bayes', name: 'Complement Naive Bayes', icon: Filter, latency: '0.01 ms', badge: 'Baseline' },
+    bilstm: { shortName: 'Bi-LSTM', name: 'Bi-LSTM Neural', icon: Layers, latency: '1.9 ms', badge: 'Sequential' },
+    bert: { shortName: 'BERT', name: 'BERT Transformer', icon: BrainCircuit, latency: '86 ms', badge: 'Deep LLM' }
   };
 
   const currentModelMeta = modelMetadata[activeModel] || modelMetadata.auto;
@@ -57,7 +64,7 @@ export default function Navbar({
                 PhishShield
               </span>
               <span className="text-[10px] font-mono font-bold tracking-wider px-1.5 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20 uppercase">
-                Enterprise
+                7-Model Suite
               </span>
             </div>
           </div>
@@ -69,7 +76,7 @@ export default function Navbar({
               <span className="animate-pulse absolute inline-flex h-4 w-4 rounded-full bg-emerald-500/20"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
             </span>
-            <span className="tracking-wide">Engine Active: Zero-Day Shield</span>
+            <span className="tracking-wide">7 Models · 5 Corpora (40.8k Emails)</span>
           </div>
         </div>
 
@@ -96,7 +103,7 @@ export default function Navbar({
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            <span>Model Benchmark</span>
+            <span>7-Model Benchmark</span>
           </button>
 
           <button
@@ -108,7 +115,7 @@ export default function Navbar({
             }`}
           >
             <Database className="w-3.5 h-3.5" />
-            <span>Corpus Analytics</span>
+            <span>5-Corpus Analytics</span>
           </button>
         </nav>
 
@@ -120,12 +127,12 @@ export default function Navbar({
             <button 
               onClick={() => setModelDropdownOpen(!modelDropdownOpen)}
               className="flex items-center space-x-2 px-2.5 sm:px-3 py-1.5 text-xs font-medium text-slate-800 dark:text-slate-200 bg-slate-100 hover:bg-slate-200/80 dark:bg-[#0F172A] dark:hover:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl transition-all shadow-xs whitespace-nowrap"
-              title="Select Inference Model"
+              title="Select Inference Model (7 Architectures)"
             >
               <ModelIcon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
               <span className="font-semibold">{currentModelMeta.shortName}</span>
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40 hidden sm:inline">
-                {currentModelMeta.latency}
+                {currentModelMeta.badge}
               </span>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </button>
@@ -136,17 +143,21 @@ export default function Navbar({
                   className="fixed inset-0 z-40" 
                   onClick={() => setModelDropdownOpen(false)} 
                 />
-                <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-white/10 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="absolute right-0 mt-2 w-80 max-h-[80vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-white/10 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-150">
                   <div className="px-3 py-2 text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-100 dark:border-white/5 flex items-center justify-between">
-                    <span>Active Inference Model</span>
-                    <span className="text-[10px] text-emerald-500 font-semibold">Ready</span>
+                    <span>7 Trained Inference Models</span>
+                    <span className="text-[10px] text-emerald-500 font-semibold">5 Corpora</span>
                   </div>
                   <div className="py-1 space-y-1">
                     {[
-                      { id: 'auto', name: 'Auto (Best Ready)', icon: Cpu, latency: 'Dynamic selection', desc: 'Auto-selects optimal accuracy & speed' },
-                      { id: 'rf', name: 'Random Forest', icon: Zap, latency: '0.13 ms · 100% Acc', desc: 'Ultra-low latency gateway filter' },
-                      { id: 'bilstm', name: 'Bi-LSTM Neural', icon: Layers, latency: '1.91 ms · 100% Acc', desc: 'Bidirectional word & syntax modeling' },
-                      { id: 'bert', name: 'BERT Transformer', icon: BrainCircuit, latency: '86.2 ms · 99.9% Acc', desc: 'Deep contextual self-attention' }
+                      { id: 'auto', name: 'Auto (#1 Ranked Winner)', icon: Cpu, latency: 'Dynamic selection', desc: 'Routes to top-performing benchmark model' },
+                      { id: 'svm', name: 'Linear SVM (Calibrated)', icon: TrendingUp, latency: '98.74% Acc · 98.63% F1', desc: '#1 Best Overall · Max-margin hyperplane' },
+                      { id: 'lr', name: 'Logistic Regression (L2)', icon: Sliders, latency: '98.46% Acc · 98.33% F1', desc: '#2 Fast Linear Log-Odds Classifier' },
+                      { id: 'gb', name: 'Gradient Boosting (HistGBDT)', icon: BarChart3, latency: '98.38% Acc · 0.9987 AUC', desc: 'Boosted trees over 100-dim LSA SVD' },
+                      { id: 'bilstm', name: 'Bi-LSTM Neural Network', icon: Layers, latency: 'Deep Sequential RNN', desc: '2-layer Bidirectional LSTM + Global Pooling' },
+                      { id: 'bert', name: 'BERT Transformer (SOTA)', icon: BrainCircuit, latency: 'Deep Self-Attention', desc: '6-layer DistilBERT contextual semantics' },
+                      { id: 'nb', name: 'Naive Bayes (ComplementNB)', icon: Filter, latency: '97.35% Acc · 97.09% F1', desc: 'Ultra-fast probabilistic text baseline' },
+                      { id: 'rf', name: 'Random Forest (150 Trees)', icon: Zap, latency: '97.27% Acc · 97.05% F1', desc: 'Non-linear bagged decision tree ensemble' }
                     ].map((item) => {
                       const Icon = item.icon;
                       const isSelected = activeModel === item.id;
@@ -157,7 +168,7 @@ export default function Navbar({
                             onSelectModel(item.id);
                             setModelDropdownOpen(false);
                           }}
-                          className={`w-full text-left px-3 py-2.5 rounded-xl text-xs flex items-start space-x-3 transition-all ${
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs flex items-start space-x-3 transition-all ${
                             isSelected 
                               ? 'bg-blue-50 dark:bg-blue-600/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 shadow-xs' 
                               : 'hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-800 dark:text-slate-200 border border-transparent'
@@ -171,7 +182,7 @@ export default function Navbar({
                               <span>{item.name}</span>
                               {isSelected && <Check className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />}
                             </div>
-                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{item.latency}</div>
+                            <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">{item.latency}</div>
                             <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{item.desc}</div>
                           </div>
                         </button>
@@ -234,7 +245,7 @@ export default function Navbar({
               : 'text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-[#0F172A]'
           }`}
         >
-          Benchmarks
+          7 Models
         </button>
         <button
           onClick={() => onSelectTab('corpus')}
@@ -244,7 +255,7 @@ export default function Navbar({
               : 'text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-[#0F172A]'
           }`}
         >
-          Corpus
+          5 Corpora
         </button>
       </div>
     </header>

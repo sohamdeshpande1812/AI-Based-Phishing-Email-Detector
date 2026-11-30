@@ -1,7 +1,8 @@
 """
 PhishShield AI - Production Python Backend Microservice (FastAPI)
-Dynamic Multi-Model Inference Engine: Random Forest | Bi-LSTM | BERT
-Zero-Day Phishing Detection & Benchmark Hub
+Dynamic 7-Model Multi-Corpus Inference Engine:
+Naive Bayes | Logistic Regression | Linear SVM | Random Forest | Gradient Boosting | Bi-LSTM | BERT
+Zero-Day Phishing Detection & Multi-Dataset Benchmark Hub
 """
 
 import os
@@ -10,7 +11,7 @@ import time
 import json
 import datetime
 from typing import List, Optional
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -21,8 +22,8 @@ if PROJECT_ROOT not in sys.path:
 
 app = FastAPI(
     title="PhishShield AI Microservice",
-    description="Multi-Model Zero-Day Phishing Detection API (Random Forest, Bi-LSTM, BERT)",
-    version="2.0.0"
+    description="7-Model Multi-Corpus Phishing Detection API (NB, LR, SVM, RF, HistGBDT, Bi-LSTM, BERT)",
+    version="3.0.0",
 )
 
 app.add_middleware(
@@ -36,19 +37,27 @@ app.add_middleware(
 # Paths
 SAVED_MODELS_DIR = os.path.join(PROJECT_ROOT, "saved_models")
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "evaluation_results")
-RF_PATH = os.path.join(SAVED_MODELS_DIR, "random_forest_pipeline.joblib")
+
+SKLEARN_PATHS = {
+    "nb": os.path.join(SAVED_MODELS_DIR, "naive_bayes_pipeline.joblib"),
+    "lr": os.path.join(SAVED_MODELS_DIR, "logistic_regression_pipeline.joblib"),
+    "svm": os.path.join(SAVED_MODELS_DIR, "linear_svm_pipeline.joblib"),
+    "rf": os.path.join(SAVED_MODELS_DIR, "random_forest_pipeline.joblib"),
+    "gb": os.path.join(SAVED_MODELS_DIR, "gradient_boosting_pipeline.joblib"),
+}
 BILSTM_MODEL_PATH = os.path.join(SAVED_MODELS_DIR, "bilstm_model.pt")
 BILSTM_VOCAB_PATH = os.path.join(SAVED_MODELS_DIR, "bilstm_vocab.json")
 BERT_PATH = os.path.join(SAVED_MODELS_DIR, "bert_phishing")
 BENCHMARK_FILE = os.path.join(RESULTS_DIR, "model_comparison.json")
 
 # Model singletons
-_RF_MODEL = None
+_SKLEARN_MODELS = {}
 _BILSTM_MODEL = None
 _BILSTM_VOCAB = None
 _BERT_MODEL = None
 _BERT_TOKENIZER = None
 _TORCH_DEVICE = None
+
 
 def get_torch_device():
     global _TORCH_DEVICE
@@ -60,20 +69,24 @@ def get_torch_device():
             _TORCH_DEVICE = "cpu"
     return _TORCH_DEVICE
 
-def get_rf_model():
-    global _RF_MODEL
-    if _RF_MODEL is None and os.path.exists(RF_PATH):
+
+def get_sklearn_model(model_id: str):
+    global _SKLEARN_MODELS
+    path = SKLEARN_PATHS.get(model_id)
+    if model_id not in _SKLEARN_MODELS and path and os.path.exists(path):
         try:
             import joblib
             import __main__
-            from ml_pipeline.train_random_forest import PhishingRFModel, extract_meta_features
+            from ml_pipeline.train_random_forest import PhishingRFModel, PhishingGBDTModel, extract_meta_features
             __main__.PhishingRFModel = PhishingRFModel
+            __main__.PhishingGBDTModel = PhishingGBDTModel
             __main__.extract_meta_features = extract_meta_features
-            _RF_MODEL = joblib.load(RF_PATH)
-            print("[+] Loaded Random Forest model successfully.")
+            _SKLEARN_MODELS[model_id] = joblib.load(path)
+            print(f"[+] Loaded {model_id.upper()} pipeline successfully.")
         except Exception as e:
-            print(f"[!] Error loading Random Forest: {e}")
-    return _RF_MODEL
+            print(f"[!] Error loading {model_id}: {e}")
+    return _SKLEARN_MODELS.get(model_id)
+
 
 def get_bilstm_model():
     global _BILSTM_MODEL, _BILSTM_VOCAB
@@ -85,12 +98,12 @@ def get_bilstm_model():
             _BILSTM_VOCAB = Vocabulary.load(BILSTM_VOCAB_PATH)
             checkpoint = torch.load(BILSTM_MODEL_PATH, map_location=device, weights_only=False)
             model = BiLSTMClassifier(
-                vocab_size=checkpoint['vocab_size'],
-                embed_dim=checkpoint['embed_dim'],
-                hidden_dim=checkpoint['hidden_dim'],
-                num_layers=2
+                vocab_size=checkpoint["vocab_size"],
+                embed_dim=checkpoint["embed_dim"],
+                hidden_dim=checkpoint["hidden_dim"],
+                num_layers=2,
             ).to(device)
-            model.load_state_dict(checkpoint['model_state_dict'])
+            model.load_state_dict(checkpoint["model_state_dict"])
             model.eval()
             _BILSTM_MODEL = model
             print("[+] Loaded Bi-LSTM model successfully.")
@@ -98,11 +111,11 @@ def get_bilstm_model():
             print(f"[!] Error loading Bi-LSTM: {e}")
     return _BILSTM_MODEL, _BILSTM_VOCAB
 
+
 def get_bert_model():
     global _BERT_MODEL, _BERT_TOKENIZER
     if _BERT_MODEL is None and os.path.exists(BERT_PATH):
         try:
-            import torch
             from transformers import AutoTokenizer, AutoModelForSequenceClassification
             device = get_torch_device()
             _BERT_TOKENIZER = AutoTokenizer.from_pretrained(BERT_PATH)
@@ -113,97 +126,134 @@ def get_bert_model():
             print(f"[!] Error loading BERT: {e}")
     return _BERT_MODEL, _BERT_TOKENIZER
 
+
 class EmailPayload(BaseModel):
     sender_name: Optional[str] = ""
     sender_email: Optional[str] = ""
     subject: Optional[str] = ""
     body: str = ""
     urls: Optional[List[str]] = []
-    model: Optional[str] = "auto"  # "auto", "rf", "bilstm", "bert", "heuristic"
+    model: Optional[str] = "auto"  # "auto", "svm", "lr", "gb", "rf", "nb", "bilstm", "bert"
+
 
 @app.get("/")
 def root():
     return {
-        "message": "PhishShield AI Multi-Model Microservice is active",
-        "supported_models": ["rf", "bilstm", "bert", "heuristic"]
+        "message": "PhishShield AI 7-Model Multi-Corpus Microservice is active",
+        "supported_models": ["svm", "lr", "gb", "rf", "nb", "bilstm", "bert", "heuristic"],
     }
+
 
 @app.get("/api/health")
 @app.get("/health")
 def health_check():
-    rf_ready = os.path.exists(RF_PATH)
-    bilstm_ready = os.path.exists(BILSTM_MODEL_PATH)
-    bert_ready = os.path.exists(BERT_PATH)
-    
     return {
         "status": "healthy",
         "device": str(get_torch_device()),
         "models_status": {
-            "random_forest": "ready" if rf_ready else "not_trained",
-            "bilstm": "ready" if bilstm_ready else "not_trained",
-            "bert": "ready" if bert_ready else "not_trained"
+            "naive_bayes": "ready" if os.path.exists(SKLEARN_PATHS["nb"]) else "not_trained",
+            "logistic_regression": "ready" if os.path.exists(SKLEARN_PATHS["lr"]) else "not_trained",
+            "linear_svm": "ready" if os.path.exists(SKLEARN_PATHS["svm"]) else "not_trained",
+            "random_forest": "ready" if os.path.exists(SKLEARN_PATHS["rf"]) else "not_trained",
+            "gradient_boosting": "ready" if os.path.exists(SKLEARN_PATHS["gb"]) else "not_trained",
+            "bilstm": "ready" if os.path.exists(BILSTM_MODEL_PATH) else "not_trained",
+            "bert": "ready" if os.path.exists(BERT_PATH) else "not_trained",
         },
-        "timestamp": datetime.datetime.now().isoformat()
+        "timestamp": datetime.datetime.now().isoformat(),
     }
+
 
 @app.get("/api/models")
 def list_models():
-    """Returns status and metadata for all comparative models."""
+    """Returns status and metadata for all 7 comparative models."""
     return {
         "active_device": str(get_torch_device()),
         "models": [
             {
+                "id": "svm",
+                "name": "Linear SVM (Calibrated)",
+                "architecture": "Max-Margin Hyperplane (TF-IDF + Platt Scaling)",
+                "ready": os.path.exists(SKLEARN_PATHS["svm"]),
+                "description": "High-dimensional maximum-margin hyperplane classifier with calibrated probabilities.",
+            },
+            {
+                "id": "lr",
+                "name": "Logistic Regression (L2)",
+                "architecture": "Regularized Linear Log-Odds Classifier",
+                "ready": os.path.exists(SKLEARN_PATHS["lr"]),
+                "description": "Interpretable L2-penalized linear model over n-grams and structural email metadata.",
+            },
+            {
+                "id": "gb",
+                "name": "Gradient Boosting (HistGBDT)",
+                "architecture": "Boosted Decision Trees (100-dim LSA SVD + Metadata)",
+                "ready": os.path.exists(SKLEARN_PATHS["gb"]),
+                "description": "Histogram gradient boosted trees over Latent Semantic Analysis components and urgency cues.",
+            },
+            {
                 "id": "rf",
                 "name": "Random Forest Classifier",
-                "architecture": "Classical ML (TF-IDF + Meta-Features)",
-                "ready": os.path.exists(RF_PATH),
-                "description": "Ultra-fast tree ensemble using n-gram frequencies, structural email cues, and urgency markers."
+                "architecture": "Bagged Tree Ensemble (150 Trees + TF-IDF)",
+                "ready": os.path.exists(SKLEARN_PATHS["rf"]),
+                "description": "Parallel tree ensemble using n-gram frequencies, structural email cues, and urgency markers.",
+            },
+            {
+                "id": "nb",
+                "name": "Naive Bayes (ComplementNB)",
+                "architecture": "Probabilistic Generative Baseline",
+                "ready": os.path.exists(SKLEARN_PATHS["nb"]),
+                "description": "Ultra-lightweight Complement Naive Bayes classifier tailored for imbalanced text distributions.",
             },
             {
                 "id": "bilstm",
                 "name": "Bi-LSTM Neural Network",
-                "architecture": "Deep Learning (Bidirectional Recurrent Neural Net)",
+                "architecture": "Deep Learning (2-Layer Bidirectional Recurrent Net)",
                 "ready": os.path.exists(BILSTM_MODEL_PATH),
-                "description": "Processes sequential word dependencies in both forward and backward directions to detect deceptive context."
+                "description": "Processes sequential word dependencies in forward and backward directions with global pooling.",
             },
             {
                 "id": "bert",
                 "name": "BERT / DistilBERT",
-                "architecture": "Transformer SOTA (Self-Attention Pre-trained LLM)",
+                "architecture": "Transformer SOTA (6-Layer Self-Attention LLM)",
                 "ready": os.path.exists(BERT_PATH),
-                "description": "Self-attention transformer capable of understanding nuanced semantics, intent manipulation, and zero-day phrasing."
-            }
-        ]
+                "description": "Self-attention transformer capable of understanding nuanced semantics and zero-day phrasing.",
+            },
+        ],
     }
+
 
 @app.get("/api/benchmark")
 def get_benchmark_results():
-    """Serves the comparative evaluation benchmark data for the UI."""
+    """Serves the 7-model 5-corpus comparative evaluation benchmark data for the UI."""
     if os.path.exists(BENCHMARK_FILE):
         try:
             with open(BENCHMARK_FILE, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Error reading benchmark results: {e}")
-    else:
-        # Fallback placeholder if evaluation script is still running
-        return {
-            "dataset": "Zero-Day Phishing Emails Corpus",
-            "status": "training_or_evaluating",
-            "models": []
-        }
+    return {
+        "dataset": "5-Corpus Unified Phishing Benchmark",
+        "status": "training_or_evaluating",
+        "models": [],
+    }
+
 
 @app.post("/api/analyze")
 def analyze_email(payload: EmailPayload):
     start_time = time.time()
     subject = (payload.subject or "").strip()
     body = payload.body.strip()
-    full_text = f"Subject: {subject}\n\n{body}"
+    full_text = f"Subject: {subject}\n\n{body}" if subject else body
     selected_model = (payload.model or "auto").lower()
 
-    # Calculate heuristic cues for threat breakdown
-    urgency_keywords = ["urgent", "immediately", "24 hours", "suspended", "locked", "action required", "terminate", "expire", "compromised", "unauthorized"]
-    harvest_keywords = ["password", "credentials", "verify your identity", "credit card", "bank", "w-2", "direct deposit", "ssn", "login"]
+    urgency_keywords = [
+        "urgent", "immediately", "24 hours", "suspended", "locked",
+        "action required", "terminate", "expire", "compromised", "unauthorized"
+    ]
+    harvest_keywords = [
+        "password", "credentials", "verify your identity", "credit card",
+        "bank", "w-2", "direct deposit", "ssn", "login"
+    ]
     text_lower = full_text.lower()
     urgency_count = sum(1 for k in urgency_keywords if k in text_lower)
     harvest_count = sum(1 for k in harvest_keywords if k in text_lower)
@@ -212,8 +262,21 @@ def analyze_email(payload: EmailPayload):
     model_used = "Heuristic Analyzer"
     model_badge = "RULE-BASED"
 
+    # Resolve auto to top-performing available model
+    if selected_model == "auto":
+        for candidate in ["svm", "bert", "bilstm", "lr", "gb", "rf", "nb"]:
+            if candidate == "bert" and os.path.exists(BERT_PATH):
+                selected_model = "bert"
+                break
+            elif candidate == "bilstm" and os.path.exists(BILSTM_MODEL_PATH):
+                selected_model = "bilstm"
+                break
+            elif candidate in SKLEARN_PATHS and os.path.exists(SKLEARN_PATHS[candidate]):
+                selected_model = candidate
+                break
+
     # 1. BERT
-    if selected_model in ["bert", "transformer"] or (selected_model == "auto" and os.path.exists(BERT_PATH)):
+    if selected_model in ["bert", "transformer"]:
         bert_model, bert_tok = get_bert_model()
         if bert_model and bert_tok:
             try:
@@ -230,7 +293,7 @@ def analyze_email(payload: EmailPayload):
                 print(f"[!] BERT inference error: {e}")
 
     # 2. Bi-LSTM
-    if phish_probability is None and (selected_model in ["bilstm", "lstm"] or (selected_model == "auto" and os.path.exists(BILSTM_MODEL_PATH))):
+    if phish_probability is None and selected_model in ["bilstm", "lstm"]:
         bilstm_model, bilstm_vocab = get_bilstm_model()
         if bilstm_model and bilstm_vocab:
             try:
@@ -245,17 +308,23 @@ def analyze_email(payload: EmailPayload):
             except Exception as e:
                 print(f"[!] Bi-LSTM inference error: {e}")
 
-    # 3. Random Forest
-    if phish_probability is None and (selected_model in ["rf", "random_forest"] or (selected_model == "auto" and os.path.exists(RF_PATH))):
-        rf_pipeline = get_rf_model()
-        if rf_pipeline:
+    # 3. Classical & Ensemble Scikit-Learn Models (SVM, LR, GB, RF, NB)
+    sklearn_labels = {
+        "svm": ("Linear SVM (Calibrated)", "LINEAR-SVM"),
+        "lr": ("Logistic Regression (L2)", "LOGISTIC-REG"),
+        "gb": ("Gradient Boosting (HistGBDT)", "GRADIENT-BOOST"),
+        "rf": ("Random Forest Classifier", "RANDOM-FOREST"),
+        "nb": ("Naive Bayes (ComplementNB)", "NAIVE-BAYES"),
+    }
+    if phish_probability is None and selected_model in sklearn_labels:
+        pipeline = get_sklearn_model(selected_model)
+        if pipeline:
             try:
-                probs = rf_pipeline.predict_proba([full_text])[0]
+                probs = pipeline.predict_proba([full_text])[0]
                 phish_probability = float(probs[1])
-                model_used = "Random Forest Classifier"
-                model_badge = "RANDOM-FOREST"
+                model_used, model_badge = sklearn_labels[selected_model]
             except Exception as e:
-                print(f"[!] RF inference error: {e}")
+                print(f"[!] {selected_model} inference error: {e}")
 
     # 4. Fallback Heuristic
     if phish_probability is None:
@@ -297,11 +366,12 @@ def analyze_email(payload: EmailPayload):
             "urgencyScore": min(100, urgency_count * 35),
             "harvestingScore": min(100, harvest_count * 40),
             "linksScore": 85 if len(payload.urls or []) > 0 and score_pct > 40 else 10,
-            "senderScore": 75 if "@" in (payload.sender_email or "") and score_pct > 40 else 5
-        }
+            "senderScore": 75 if "@" in (payload.sender_email or "") and score_pct > 40 else 5,
+        },
     }
+
 
 if __name__ == "__main__":
     import uvicorn
-    print("[+] Starting PhishShield AI Backend on http://localhost:8000 ...")
+    print("[+] Starting PhishShield AI 7-Model Backend on http://localhost:8000 ...")
     uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)

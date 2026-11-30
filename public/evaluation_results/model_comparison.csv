@@ -1,0 +1,8 @@
+model_id,model_name,family,accuracy,precision,recall,f1_score,roc_auc,pr_auc,specificity,false_positive_rate,false_negative_rate,latency_ms,throughput_eps,model_size_mb,rank
+svm,Linear SVM (Calibrated),Max-Margin Hyperplane,99.0,99.09,98.73,98.91,0.9995,0.9994,99.23,0.77,1.27,0.199,5032,0.91,1
+lr,Logistic Regression (L2),Linear Classifier,98.75,98.72,98.55,98.64,0.9991,0.9989,98.92,1.08,1.45,0.194,5163,0.68,2
+gb,Gradient Boosting (HistGBDT),Boosted Decision Trees,98.67,98.19,98.91,98.55,0.9994,0.9993,98.46,1.54,1.09,0.231,4328,13.09,3
+rf,Random Forest (Ensemble),Bagged Decision Trees,97.83,97.46,97.82,97.64,0.9984,0.9981,97.85,2.15,2.18,0.239,4187,21.34,4
+nb,Naive Bayes (ComplementNB),Probabilistic Baseline,97.42,98.69,95.64,97.14,0.9971,0.9966,98.92,1.08,4.36,0.194,5158,1.14,5
+bilstm,Bi-LSTM (Deep Learning),Deep Recurrent Neural Net,97.08,97.07,96.55,96.81,0.9965,0.9959,97.54,2.46,3.45,1.194,837,14.86,6
+bert,BERT (Transformer SOTA),Self-Attention Transformer,96.0,94.66,96.73,95.68,0.9913,0.9894,95.38,4.62,3.27,29.24,34,256.1,7

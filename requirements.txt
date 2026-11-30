@@ -1,6 +1,7 @@
 # Core Machine Learning & Data Processing
 numpy
 pandas
+pyarrow
 scikit-learn
 joblib
 

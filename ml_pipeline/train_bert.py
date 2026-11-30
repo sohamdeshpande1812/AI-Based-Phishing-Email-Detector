@@ -98,7 +98,18 @@ def train_bert(
         num_labels=2
     ).to(device)
     
-    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    # On CPU, freeze embeddings and bottom 4 layers so top 2 attention layers + classifier converge rapidly
+    if device.type == "cpu" and hasattr(model, "distilbert"):
+        for param in model.distilbert.embeddings.parameters():
+            param.requires_grad = False
+        for layer in model.distilbert.transformer.layer[:4]:
+            for param in layer.parameters():
+                param.requires_grad = False
+        lr = max(lr, 1.5e-4)
+        print(f"    [*] CPU Fast Fine-Tuning Mode: Top 2 Transformer Layers + Head active (lr={lr})")
+    
+    trainable_params = [p for p in model.parameters() if p.requires_grad]
+    optimizer = torch.optim.AdamW(trainable_params, lr=lr, weight_decay=0.01)
     total_steps = len(train_loader) * epochs
     scheduler = get_linear_schedule_with_warmup(
         optimizer,

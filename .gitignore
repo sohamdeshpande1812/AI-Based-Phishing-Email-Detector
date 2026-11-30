@@ -29,5 +29,9 @@ venv/
 __pycache__/
 *.pyc
 
-# Large Model weights (exceeds GitHub limits)
-saved_models/
+# Large Transformer weights (256 MB exceeds GitHub 100MB limit)
+saved_models/bert_phishing/
+
+# Large external raw downloads
+data/raw/Phishing_Email_Zefang.csv
+data/raw/*.parquet

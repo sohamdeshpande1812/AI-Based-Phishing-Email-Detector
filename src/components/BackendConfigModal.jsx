@@ -113,7 +113,7 @@ export default function BackendConfigModal({
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-sans">
-                  All email payloads are evaluated solely by our trained machine learning models: <strong className="text-blue-600 dark:text-blue-400">BERT Transformer</strong>, <strong className="text-blue-600 dark:text-blue-400">Bi-LSTM Neural Network</strong>, and <strong className="text-blue-600 dark:text-blue-400">Random Forest</strong>.
+                  All email payloads are evaluated across our 7-model multi-corpus stack trained on 40,811 unique emails from 5 datasets: <strong className="text-blue-600 dark:text-blue-400">Linear SVM (#1 Winner)</strong>, <strong className="text-blue-600 dark:text-blue-400">Logistic Regression</strong>, <strong className="text-blue-600 dark:text-blue-400">Gradient Boosting (HistGBDT)</strong>, <strong className="text-blue-600 dark:text-blue-400">Random Forest</strong>, <strong className="text-blue-600 dark:text-blue-400">Naive Bayes</strong>, <strong className="text-blue-600 dark:text-blue-400">Bi-LSTM</strong>, and <strong className="text-blue-600 dark:text-blue-400">BERT Transformer</strong>.
                 </p>
               </div>
 
@@ -182,7 +182,7 @@ export default function BackendConfigModal({
 {`# Backend Endpoints
 GET  /api/health     # Health check & model status
 GET  /api/models     # Model list & metadata
-GET  /api/benchmark  # Evaluation metrics (RF, Bi-LSTM, BERT)
+GET  /api/benchmark  # 7-Model × 5-Corpus evaluation metrics
 POST /api/analyze    # Full inference pipeline
 
 # Sample Request:
@@ -192,7 +192,7 @@ POST /api/analyze
   "senderEmail": "admin@service-auth.com",
   "subject": "Immediate Action Required: Password Expired",
   "body": "Please click the link below to verify your account...",
-  "model": "bert"  # Options: "auto", "rf", "bilstm", "bert"
+  "model": "svm"  # Options: "auto", "svm", "lr", "gb", "rf", "nb", "bilstm", "bert"
 }`}
               </pre>
             </div>

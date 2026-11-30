@@ -1,0 +1,48 @@
+{
+  "total_emails": 40811,
+  "phishing_count": 18736,
+  "legitimate_count": 22075,
+  "phishing_pct": 45.91,
+  "legitimate_pct": 54.09,
+  "train_samples": 28567,
+  "val_samples": 6122,
+  "test_samples": 6122,
+  "num_datasets": 5,
+  "sources": [
+    {
+      "source": "CEAS / Nazario / Ling-Spam (Zionia)",
+      "total": 16475,
+      "phishing": 8591,
+      "legitimate": 7884,
+      "phishing_pct": 52.15
+    },
+    {
+      "source": "CyberSecTony Email Corpus v2",
+      "total": 637,
+      "phishing": 446,
+      "legitimate": 191,
+      "phishing_pct": 70.02
+    },
+    {
+      "source": "DarkKnight Enterprise Benchmark",
+      "total": 200,
+      "phishing": 100,
+      "legitimate": 100,
+      "phishing_pct": 50.0
+    },
+    {
+      "source": "Zefang-Liu Phishing Corpus",
+      "total": 17504,
+      "phishing": 6529,
+      "legitimate": 10975,
+      "phishing_pct": 37.3
+    },
+    {
+      "source": "Zero-Day Corpus (2026)",
+      "total": 5995,
+      "phishing": 3070,
+      "legitimate": 2925,
+      "phishing_pct": 51.21
+    }
+  ]
+}
