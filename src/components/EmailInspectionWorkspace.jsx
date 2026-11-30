@@ -597,46 +597,11 @@ Engine: ${analysisResult.engineSource || 'Multi-Model Pipeline'}`;
                   <div className="space-y-1.5 max-w-sm">
                     <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-xs font-mono font-bold uppercase tracking-wider">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>STANDBY // AI MODELS ARMED</span>
+                      <span>Ready for Inspection</span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed font-sans">
-                      PyTorch & Scikit-Learn zero-day defense pipeline is ready. Select a scenario preset or paste an email and click <span className="text-blue-600 dark:text-blue-400 font-semibold font-mono">"Run AI Threat Analysis"</span>.
+                      Select a preset above or enter email details on the left, then click <span className="text-blue-600 dark:text-blue-400 font-semibold font-mono">"Run AI Threat Analysis"</span> to view the risk score and threat breakdown.
                     </p>
-                  </div>
-
-                  {/* Ready Telemetry Indicators */}
-                  <div className="w-full grid grid-cols-2 gap-2 text-left font-mono text-[11px]">
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#070C18] border border-slate-300 dark:border-slate-700 shadow-xs">
-                      <div className="text-slate-500 dark:text-slate-400 text-[10px] font-semibold">URL DETONATOR</div>
-                      <div className="text-emerald-600 dark:text-emerald-400 font-bold mt-1 flex items-center space-x-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]" />
-                        <span>ARMED & ACTIVE</span>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#070C18] border border-slate-300 dark:border-slate-700 shadow-xs">
-                      <div className="text-slate-500 dark:text-slate-400 text-[10px] font-semibold">COERCION PARSER</div>
-                      <div className="text-emerald-600 dark:text-emerald-400 font-bold mt-1 flex items-center space-x-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]" />
-                        <span>ARMED & ACTIVE</span>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#070C18] border border-slate-300 dark:border-slate-700 shadow-xs">
-                      <div className="text-slate-500 dark:text-slate-400 text-[10px] font-semibold">DOMAIN SPOOF ENGINE</div>
-                      <div className="text-emerald-600 dark:text-emerald-400 font-bold mt-1 flex items-center space-x-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_#10b981]" />
-                        <span>ARMED & ACTIVE</span>
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#070C18] border border-slate-300 dark:border-slate-700 shadow-xs">
-                      <div className="text-slate-500 dark:text-slate-400 text-[10px] font-semibold">NEURAL STACK</div>
-                      <div className="text-blue-600 dark:text-blue-400 font-bold mt-1 flex items-center space-x-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse shadow-[0_0_6px_#3b82f6]" />
-                        <span>BERT + BI-LSTM READY</span>
-                      </div>
-                    </div>
                   </div>
 
                 </div>
