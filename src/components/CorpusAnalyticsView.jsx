@@ -129,62 +129,62 @@ export default function CorpusAnalyticsView() {
 
         {/* 1. Core KPI Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] space-y-1.5">
+          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-sky-400/35 shadow-lg space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Clean Emails</span>
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Clean Emails</span>
               <Database className="w-4 h-4 text-sky-400" />
             </div>
             <div className="text-3xl font-extrabold font-mono text-slate-900 dark:text-white">
               {meta.total_emails.toLocaleString()}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-300/90">
               From {totalRaw.toLocaleString()} raw records
             </p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] space-y-1.5">
+          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-rose-400/35 shadow-lg space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Phishing Emails</span>
-              <ShieldAlert className="w-4 h-4 text-rose-500" />
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Phishing Emails</span>
+              <ShieldAlert className="w-4 h-4 text-rose-400" />
             </div>
-            <div className="text-3xl font-extrabold font-mono text-rose-500">
+            <div className="text-3xl font-extrabold font-mono text-rose-500 dark:text-rose-400">
               {meta.phishing_count.toLocaleString()}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-300/90">
               {meta.phishing_pct}% of unified dataset
             </p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] space-y-1.5">
+          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-emerald-400/35 shadow-lg space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Legitimate Emails</span>
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Legitimate Emails</span>
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
             </div>
-            <div className="text-3xl font-extrabold font-mono text-emerald-500">
+            <div className="text-3xl font-extrabold font-mono text-emerald-500 dark:text-emerald-400">
               {meta.legitimate_count.toLocaleString()}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-300/90">
               {meta.legitimate_pct}% of unified dataset
             </p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] space-y-1.5">
+          <div className="p-5 rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-sky-400/35 shadow-lg space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Datasets Merged</span>
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Datasets Merged</span>
               <Layers className="w-4 h-4 text-sky-400" />
             </div>
             <div className="text-3xl font-extrabold font-mono text-sky-500 dark:text-sky-400">
               {meta.num_datasets}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-300/90">
               70% Train · 15% Val · 15% Test
             </p>
           </div>
         </div>
 
         {/* 2. All 5 Merged Datasets Table */}
-        <div className="rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-sky-400/15 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-sky-400/30 shadow-xl overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 bg-slate-50/90 dark:bg-[#152645]/80 border-b border-slate-200 dark:border-sky-400/25 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Integrated Datasets (5 Sources)
@@ -254,8 +254,8 @@ export default function CorpusAnalyticsView() {
         {/* 3. Split & Deduplication Summary */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Left: Stratified Data Split */}
-          <div className="rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-sky-400/15">
+          <div className="rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-sky-400/30 shadow-xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-sky-400/25">
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center space-x-2">
                 <GitBranch className="w-4 h-4 text-sky-400" />
                 <span>Stratified Split</span>
@@ -290,27 +290,27 @@ export default function CorpusAnalyticsView() {
           </div>
 
           {/* Right: Cleaning & Deduplication Summary */}
-          <div className="rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-sky-400/15">
+          <div className="rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-sky-400/30 shadow-xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-sky-400/25">
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center space-x-2">
                 <Filter className="w-4 h-4 text-sky-400" />
                 <span>Why Raw Rows Were Filtered</span>
               </h2>
-              <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-mono text-slate-500 dark:text-slate-300">
                 Data Hygiene
               </span>
             </div>
 
-            <ul className="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-              <li className="p-3 rounded-xl bg-slate-50 dark:bg-[#071022]/85 border border-slate-200/80 dark:border-sky-400/15 leading-relaxed">
+            <ul className="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-200">
+              <li className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#162747] border border-slate-200 dark:border-sky-400/25 leading-relaxed">
                 <strong className="text-slate-900 dark:text-white">Zero-Day Template Capping (60,000 → 5,995):</strong>{' '}
                 Limited repeated synthetic email templates to at most 3 variations each so clones cannot leak between training and test splits.
               </li>
-              <li className="p-3 rounded-xl bg-slate-50 dark:bg-[#071022]/85 border border-slate-200/80 dark:border-sky-400/15 leading-relaxed">
+              <li className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#162747] border border-slate-200 dark:border-sky-400/25 leading-relaxed">
                 <strong className="text-slate-900 dark:text-white">Email-Only Filtering (CyberSecTony 80,000 → 637):</strong>{' '}
                 Removed standalone URL entries and kept only full email records, along with dropping empty bodies from Zefang-Liu.
               </li>
-              <li className="p-3 rounded-xl bg-slate-50 dark:bg-[#071022]/85 border border-slate-200/80 dark:border-sky-400/15 leading-relaxed">
+              <li className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#162747] border border-slate-200 dark:border-sky-400/25 leading-relaxed">
                 <strong className="text-slate-900 dark:text-white">Cross-Dataset Deduplication:</strong>{' '}
                 Normalized whitespace and removed exact duplicate emails across all 5 sources to produce 40,811 unique messages.
               </li>

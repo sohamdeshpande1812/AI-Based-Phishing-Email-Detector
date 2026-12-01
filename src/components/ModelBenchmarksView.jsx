@@ -278,7 +278,7 @@ export default function ModelBenchmarksView({ activeModel, onSelectModel }) {
         </div>
 
         {/* 1. Top Model Summary Strip */}
-        <div className="rounded-2xl bg-white/95 dark:bg-[#0B162C]/90 backdrop-blur-md border border-slate-200 dark:border-sky-400/30 shadow-[0_0_35px_rgba(14,165,233,0.12)] p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div className="rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-sky-400/40 shadow-[0_8px_35px_rgba(14,165,233,0.16)] p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
           <div className="flex items-start space-x-4">
             <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 flex items-center justify-center text-white shadow-[0_0_20px_rgba(56,189,248,0.4)] shrink-0">
               <Trophy className="w-6 h-6" />
@@ -329,8 +329,8 @@ export default function ModelBenchmarksView({ activeModel, onSelectModel }) {
         </div>
 
         {/* 2. Clean 7-Model Leaderboard Table */}
-        <div className="rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] overflow-hidden">
-          <div className="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-sky-400/15 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-sky-400/30 shadow-xl overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 bg-slate-50/90 dark:bg-[#152645]/80 border-b border-slate-200 dark:border-sky-400/25 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Model Leaderboard
@@ -441,8 +441,8 @@ export default function ModelBenchmarksView({ activeModel, onSelectModel }) {
         </div>
 
         {/* 3. Diagnostics & Charts */}
-        <div className="rounded-2xl bg-white/95 dark:bg-[#0B162C]/85 backdrop-blur-md border border-slate-200 dark:border-sky-400/20 shadow-[0_8px_30px_rgba(2,132,199,0.06)] p-5 sm:p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200 dark:border-sky-400/15">
+        <div className="rounded-2xl bg-white/95 dark:bg-[#101E38]/95 backdrop-blur-md border border-slate-300 dark:border-sky-400/30 shadow-xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200 dark:border-sky-400/25">
             <div>
               <h2 className="text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
                 Evaluation Details
@@ -495,50 +495,50 @@ export default function ModelBenchmarksView({ activeModel, onSelectModel }) {
               </div>
 
               <div className="max-w-2xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#071022]/85 border border-emerald-500/25 text-center space-y-1">
-                  <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#152645] border border-emerald-400/45 text-center space-y-1 shadow-sm">
+                  <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-300">
                     True Negative · Safe Detected
                   </div>
                   <div className="text-3xl font-extrabold font-mono text-slate-900 dark:text-white">
                     {currentConfModel.confusion_matrix.tn}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-300">
                     Correctly identified legitimate emails
                   </div>
                 </div>
 
-                <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#071022]/85 border border-rose-500/25 text-center space-y-1">
-                  <div className="text-xs font-semibold text-rose-500">
+                <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#152645] border border-rose-400/45 text-center space-y-1 shadow-sm">
+                  <div className="text-xs font-semibold text-rose-500 dark:text-rose-300">
                     False Positive · False Alarm
                   </div>
                   <div className="text-3xl font-extrabold font-mono text-slate-900 dark:text-white">
                     {currentConfModel.confusion_matrix.fp}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-300">
                     {((currentConfModel.confusion_matrix.fp / Math.max(1, totalSafe)) * 100).toFixed(2)}% of safe emails flagged
                   </div>
                 </div>
 
-                <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#071022]/85 border border-amber-500/25 text-center space-y-1">
-                  <div className="text-xs font-semibold text-amber-500">
+                <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#152645] border border-amber-400/45 text-center space-y-1 shadow-sm">
+                  <div className="text-xs font-semibold text-amber-600 dark:text-amber-300">
                     False Negative · Missed Threat
                   </div>
                   <div className="text-3xl font-extrabold font-mono text-slate-900 dark:text-white">
                     {currentConfModel.confusion_matrix.fn}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-300">
                     {((currentConfModel.confusion_matrix.fn / Math.max(1, totalPhish)) * 100).toFixed(2)}% of phishing missed
                   </div>
                 </div>
 
-                <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#071022]/85 border border-sky-500/25 text-center space-y-1">
-                  <div className="text-xs font-semibold text-sky-500 dark:text-sky-400">
+                <div className="p-5 rounded-xl bg-slate-50 dark:bg-[#152645] border border-sky-400/45 text-center space-y-1 shadow-sm">
+                  <div className="text-xs font-semibold text-sky-600 dark:text-sky-300">
                     True Positive · Phishing Caught
                   </div>
                   <div className="text-3xl font-extrabold font-mono text-slate-900 dark:text-white">
                     {currentConfModel.confusion_matrix.tp}
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="text-xs text-slate-500 dark:text-slate-300">
                     {currentConfModel.recall.toFixed(2)}% recall rate
                   </div>
                 </div>
