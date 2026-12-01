@@ -33,13 +33,13 @@ export default function Navbar({
 
   const modelMetadata = {
     auto: { shortName: 'Auto (#1 Best)', name: 'Auto (Best Model)', icon: Cpu, latency: 'Dynamic', badge: 'Auto' },
-    svm: { shortName: 'Linear SVM', name: 'Linear SVM (Calibrated)', icon: TrendingUp, latency: '0.01 ms', badge: '#1 Accuracy' },
-    lr: { shortName: 'Logistic Reg', name: 'Logistic Regression (L2)', icon: Sliders, latency: '0.01 ms', badge: '98.5% Acc' },
-    gb: { shortName: 'GradBoost', name: 'Gradient Boosting (HistGBDT)', icon: BarChart3, latency: '0.01 ms', badge: '0.999 AUC' },
-    rf: { shortName: 'Random Forest', name: 'Random Forest (150 Trees)', icon: Zap, latency: '0.02 ms', badge: 'Ensemble' },
-    nb: { shortName: 'Naive Bayes', name: 'Complement Naive Bayes', icon: Filter, latency: '0.01 ms', badge: 'Baseline' },
-    bilstm: { shortName: 'Bi-LSTM', name: 'Bi-LSTM Neural', icon: Layers, latency: '1.9 ms', badge: 'Sequential' },
-    bert: { shortName: 'BERT', name: 'BERT Transformer', icon: BrainCircuit, latency: '86 ms', badge: 'Deep LLM' }
+    svm: { shortName: 'Linear SVM', name: 'Linear SVM (Calibrated)', icon: TrendingUp, latency: '0.20 ms', badge: '#1 Best' },
+    lr: { shortName: 'Logistic Reg', name: 'Logistic Regression (L2)', icon: Sliders, latency: '0.19 ms', badge: '98.8% Acc' },
+    gb: { shortName: 'GradBoost', name: 'Gradient Boosting (HistGBDT)', icon: BarChart3, latency: '0.23 ms', badge: '0.999 AUC' },
+    rf: { shortName: 'Random Forest', name: 'Random Forest (Ensemble)', icon: Zap, latency: '0.24 ms', badge: 'Ensemble' },
+    nb: { shortName: 'Naive Bayes', name: 'Complement Naive Bayes', icon: Filter, latency: '0.19 ms', badge: 'Baseline' },
+    bilstm: { shortName: 'Bi-LSTM', name: 'Bi-LSTM Neural', icon: Layers, latency: '1.2 ms', badge: 'Sequential' },
+    bert: { shortName: 'BERT', name: 'BERT Transformer', icon: BrainCircuit, latency: '29 ms', badge: 'Transformer' }
   };
 
   const currentModelMeta = modelMetadata[activeModel] || modelMetadata.auto;
@@ -93,7 +93,7 @@ export default function Navbar({
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            <span>7-Model Benchmark</span>
+            <span>Model Benchmarks</span>
           </button>
 
           <button
@@ -105,7 +105,7 @@ export default function Navbar({
             }`}
           >
             <Database className="w-3.5 h-3.5" />
-            <span>5-Corpus Analytics</span>
+            <span>Dataset Analytics</span>
           </button>
         </nav>
 
@@ -141,13 +141,13 @@ export default function Navbar({
                   <div className="py-1 space-y-1">
                     {[
                       { id: 'auto', name: 'Auto (#1 Ranked Winner)', icon: Cpu, latency: 'Dynamic selection', desc: 'Routes to top-performing benchmark model' },
-                      { id: 'svm', name: 'Linear SVM (Calibrated)', icon: TrendingUp, latency: '98.74% Acc · 98.63% F1', desc: '#1 Best Overall · Max-margin hyperplane' },
-                      { id: 'lr', name: 'Logistic Regression (L2)', icon: Sliders, latency: '98.46% Acc · 98.33% F1', desc: '#2 Fast Linear Log-Odds Classifier' },
-                      { id: 'gb', name: 'Gradient Boosting (HistGBDT)', icon: BarChart3, latency: '98.38% Acc · 0.9987 AUC', desc: 'Boosted trees over 100-dim LSA SVD' },
-                      { id: 'bilstm', name: 'Bi-LSTM Neural Network', icon: Layers, latency: 'Deep Sequential RNN', desc: '2-layer Bidirectional LSTM + Global Pooling' },
-                      { id: 'bert', name: 'BERT Transformer (SOTA)', icon: BrainCircuit, latency: 'Deep Self-Attention', desc: '6-layer DistilBERT contextual semantics' },
-                      { id: 'nb', name: 'Naive Bayes (ComplementNB)', icon: Filter, latency: '97.35% Acc · 97.09% F1', desc: 'Ultra-fast probabilistic text baseline' },
-                      { id: 'rf', name: 'Random Forest (150 Trees)', icon: Zap, latency: '97.27% Acc · 97.05% F1', desc: 'Non-linear bagged decision tree ensemble' }
+                      { id: 'svm', name: 'Linear SVM (Calibrated)', icon: TrendingUp, latency: '99.00% Acc · 98.91% F1', desc: '#1 Best Overall · Max-margin hyperplane' },
+                      { id: 'lr', name: 'Logistic Regression (L2)', icon: Sliders, latency: '98.75% Acc · 98.64% F1', desc: '#2 Fast Linear Classifier' },
+                      { id: 'gb', name: 'Gradient Boosting (HistGBDT)', icon: BarChart3, latency: '98.67% Acc · 0.9994 AUC', desc: 'Boosted decision trees' },
+                      { id: 'rf', name: 'Random Forest (Ensemble)', icon: Zap, latency: '97.83% Acc · 97.64% F1', desc: 'Bagged decision tree ensemble' },
+                      { id: 'nb', name: 'Naive Bayes (ComplementNB)', icon: Filter, latency: '97.42% Acc · 97.14% F1', desc: 'Fast probabilistic baseline' },
+                      { id: 'bilstm', name: 'Bi-LSTM Neural Network', icon: Layers, latency: '97.08% Acc · 96.81% F1', desc: '2-layer Bidirectional LSTM' },
+                      { id: 'bert', name: 'BERT Transformer (DistilBERT)', icon: BrainCircuit, latency: '96.00% Acc · 95.68% F1', desc: '6-layer self-attention transformer' }
                     ].map((item) => {
                       const Icon = item.icon;
                       const isSelected = activeModel === item.id;
@@ -235,7 +235,7 @@ export default function Navbar({
               : 'text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-[#0F172A]'
           }`}
         >
-          7 Models
+          Benchmarks
         </button>
         <button
           onClick={() => onSelectTab('corpus')}
@@ -245,7 +245,7 @@ export default function Navbar({
               : 'text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-[#0F172A]'
           }`}
         >
-          5 Corpora
+          Datasets
         </button>
       </div>
     </header>
