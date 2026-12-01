@@ -255,12 +255,12 @@ export default function ModelBenchmarksView({ activeModel, onSelectModel }) {
   const formatLatency = (ms) => (ms < 1 ? `${ms.toFixed(2)} ms` : `${ms.toFixed(1)} ms`);
 
   return (
-    <div className="w-full relative overflow-hidden">
+    <div className="w-full flex-1 relative overflow-hidden">
       {/* Subtle Ambient Glow matching Home Page */}
       <div className="pointer-events-none absolute -top-24 right-0 w-[520px] h-[520px] rounded-full bg-blue-600/12 dark:bg-blue-500/12 blur-[130px]" />
       <div className="pointer-events-none absolute top-1/2 -left-24 w-[420px] h-[420px] rounded-full bg-sky-500/10 dark:bg-sky-400/10 blur-[120px]" />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12 space-y-8 relative z-10">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 pb-12 space-y-8 relative z-10">
         {/* Clean Hero Header */}
         <div className="space-y-3">
           <div className="text-xs font-mono font-semibold uppercase tracking-[0.28em] text-blue-600 dark:text-sky-300/85">

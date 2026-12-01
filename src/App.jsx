@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from './components/Navbar';
-import HeroBanner from './components/HeroBanner';
 import EmailInspectionWorkspace from './components/EmailInspectionWorkspace';
 import ResultDashboard from './components/ResultDashboard';
 import ModelBenchmarksView from './components/ModelBenchmarksView';
@@ -14,7 +13,7 @@ import { runEmailAnalysis, getBackendConfig, saveBackendConfig } from './service
 export default function App() {
   const [currentTab, setCurrentTab] = useState('scanner'); // 'scanner' | 'benchmarks' | 'corpus'
   const [viewMode, setViewMode] = useState('workspace'); // 'workspace' | 'full-dashboard'
-  
+
   // Theme state: default to enterprise dark mode
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('phishshield_theme_v2');
@@ -51,7 +50,6 @@ export default function App() {
   const [backendConfig, setBackendConfig] = useState(getBackendConfig());
   const [activeModel, setActiveModel] = useState(backendConfig.activeModel || 'auto');
 
-  // Handle running the analysis
   const handleAnalyze = async () => {
     if (!emailData.body.trim() && !emailData.subject.trim()) return;
 
@@ -70,7 +68,6 @@ export default function App() {
     }
   };
 
-  // Select a preset sample email
   const handleSelectSample = (sample) => {
     setEmailData({
       senderName: sample.senderName,
@@ -83,28 +80,24 @@ export default function App() {
     setScanError(null);
   };
 
-  // Reset scan and return to input screen
   const handleReset = () => {
     setAnalysisResult(null);
     setScanError(null);
     setViewMode('workspace');
   };
 
-  // Save backend configuration
   const handleSaveBackend = (mode, url) => {
     saveBackendConfig(mode, url, activeModel);
     setBackendConfig({ mode, url, activeModel });
   };
 
-  // Change active ML model
   const handleSelectModel = (modelId) => {
     setActiveModel(modelId);
     saveBackendConfig(backendConfig.mode, backendConfig.url, modelId);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-100 flex flex-col justify-between selection:bg-blue-600 selection:text-white transition-colors duration-200 relative overflow-x-hidden">
-      
+    <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-100 flex flex-col selection:bg-blue-600 selection:text-white transition-colors duration-200 relative overflow-x-hidden">
       {/* Interactive Ambient Cyber Background */}
       <CyberBackground />
 
@@ -121,9 +114,9 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
       />
 
-      {/* Main Workspace Area with Staggered View Transition */}
-      <main className="flex-1 pb-12 relative z-10">
-        <div key={currentTab} className="animate-fade-slide-up">
+      {/* Main Workspace Area stretched cleanly to fill viewport */}
+      <main className="flex-1 flex flex-col relative z-10">
+        <div key={currentTab} className="flex-1 flex flex-col animate-fade-slide-up">
           {currentTab === 'scanner' && (
             viewMode === 'full-dashboard' && analysisResult ? (
               <ResultDashboard
@@ -132,19 +125,17 @@ export default function App() {
                 onResetScan={handleReset}
               />
             ) : (
-              <div>
-                <EmailInspectionWorkspace
-                  emailData={emailData}
-                  setEmailData={setEmailData}
-                  onAnalyze={handleAnalyze}
-                  isScanning={isScanning}
-                  analysisResult={analysisResult}
-                  scanError={scanError}
-                  onSelectSample={handleSelectSample}
-                  onResetScan={handleReset}
-                  activeModel={activeModel}
-                />
-              </div>
+              <EmailInspectionWorkspace
+                emailData={emailData}
+                setEmailData={setEmailData}
+                onAnalyze={handleAnalyze}
+                isScanning={isScanning}
+                analysisResult={analysisResult}
+                scanError={scanError}
+                onSelectSample={handleSelectSample}
+                onResetScan={handleReset}
+                activeModel={activeModel}
+              />
             )
           )}
 
@@ -171,7 +162,6 @@ export default function App() {
 
       {/* Modernized Production Footer */}
       <Footer />
-
     </div>
   );
 }

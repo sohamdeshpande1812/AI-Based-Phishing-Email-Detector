@@ -260,13 +260,13 @@ Model: ${analysisResult.engineSource || 'AI Detector'}`;
   const showInputStage = !isScanning && !analysisResult && !scanError;
 
   return (
-    <div className="w-full relative overflow-hidden">
+    <div className="w-full flex-1 flex flex-col relative overflow-hidden">
       
       {/* ================================================================== */}
       {/* STAGE 1: HERO HOME PAGE                                            */}
       {/* ================================================================== */}
       {showInputStage && (
-        <div className="relative min-h-[calc(100vh-7.5rem)] flex items-center justify-center px-4 sm:px-6 lg:px-12 py-10 sm:py-16">
+        <div className="relative flex-1 flex items-center justify-center px-4 sm:px-6 lg:px-12 py-6 sm:py-8">
           
           <div className="pointer-events-none absolute -top-24 right-0 w-[550px] h-[550px] rounded-full bg-blue-600/15 dark:bg-blue-500/15 blur-[130px]" />
           <div className="pointer-events-none absolute bottom-0 right-1/4 w-[650px] h-[220px] rounded-full bg-sky-500/15 dark:bg-sky-400/20 blur-[110px]" />
@@ -293,13 +293,13 @@ Model: ${analysisResult.engineSource || 'AI Detector'}`;
           <div className="w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center relative z-10">
             
             {/* LEFT COLUMN */}
-            <div className="lg:col-span-7 space-y-6 text-left">
+            <div className="lg:col-span-7 space-y-5 text-left">
               
               <div className="text-xs sm:text-sm font-mono font-semibold uppercase tracking-[0.28em] text-blue-600 dark:text-sky-300/85">
                 AI POWERED CYBERSECURITY
               </div>
 
-              <h1 className="text-4xl sm:text-6xl lg:text-[64px] font-extrabold tracking-tight leading-[1.08]">
+              <h1 className="text-4xl sm:text-5xl lg:text-[60px] font-extrabold tracking-tight leading-[1.06]">
                 <span className="block text-slate-900 dark:text-white">
                   Phishing Email
                 </span>
@@ -405,7 +405,7 @@ Model: ${analysisResult.engineSource || 'AI Detector'}`;
 
             {/* RIGHT COLUMN: 3D Metallic Envelope + Shield Illustration */}
             <div className="lg:col-span-5 flex items-center justify-center relative">
-              <div className="relative w-full max-w-[440px] aspect-square flex items-center justify-center select-none">
+              <div className="relative w-full max-w-[360px] lg:max-w-[400px] aspect-square flex items-center justify-center select-none">
                 <div className="absolute w-72 h-72 rounded-full bg-blue-500/25 dark:bg-sky-500/25 blur-3xl animate-pulse" />
                 <svg
                   viewBox="0 0 460 420"
